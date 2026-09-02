@@ -42,3 +42,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+.env*
+
+# claude code / agent tooling (local, not part of the app)
+.agents/
+.claude/
+skills-lock.json

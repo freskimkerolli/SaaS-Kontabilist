@@ -1,8 +1,5 @@
-import { mkdir, readFile, unlink, writeFile } from "fs/promises";
-import path from "path";
+import { put, del, get } from "@vercel/blob";
 import { randomUUID } from "crypto";
-
-const STORAGE_ROOT = path.join(process.cwd(), "storage", "uploads");
 
 function sanitizeFileName(name: string) {
   return name.replace(/[^a-zA-Z0-9.\-_]/g, "_").slice(-120);
@@ -10,14 +7,15 @@ function sanitizeFileName(name: string) {
 
 export async function saveUploadedFile(clientId: string, file: File) {
   const buffer = Buffer.from(await file.arrayBuffer());
-  const dir = path.join(STORAGE_ROOT, clientId);
-  await mkdir(dir, { recursive: true });
+  const key = `${clientId}/${randomUUID()}-${sanitizeFileName(file.name || "dokument")}`;
 
-  const key = `${randomUUID()}-${sanitizeFileName(file.name || "dokument")}`;
-  await writeFile(path.join(dir, key), buffer);
+  await put(key, buffer, {
+    access: "private",
+    contentType: file.type || "application/octet-stream",
+  });
 
   return {
-    key: `${clientId}/${key}`,
+    key,
     fileName: file.name || "dokument",
     fileSize: buffer.length,
     mimeType: file.type || "application/octet-stream",
@@ -25,9 +23,13 @@ export async function saveUploadedFile(clientId: string, file: File) {
 }
 
 export async function readStoredFile(key: string) {
-  return readFile(path.join(STORAGE_ROOT, key));
+  const result = await get(key, { access: "private" });
+  if (!result || result.statusCode !== 200) {
+    throw new Error(`Blob not found: ${key}`);
+  }
+  return Buffer.from(await new Response(result.stream).arrayBuffer());
 }
 
 export async function deleteStoredFile(key: string) {
-  await unlink(path.join(STORAGE_ROOT, key)).catch(() => undefined);
+  await del(key).catch(() => undefined);
 }

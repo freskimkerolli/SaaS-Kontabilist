@@ -15,8 +15,9 @@ shqyrtim / 🟢 në rregull) dhe njoftime kur një klient ngarkon diçka.
 - PostgreSQL + Prisma
 - NextAuth v5 (Credentials) me tre role: `OWNER` (ti, pronari i platformës), `ADMIN`
   (kontabilisti i një studioje), `CLIENT` (klienti i tij)
-- Skedarët ruhen lokalisht te `storage/uploads/` dhe shërbehen përmes një route të mbrojtur
-  me autentikim + kontroll tenant-i (`/api/documents/[id]/file`)
+- Skedarët ruhen si blob-e private në **Vercel Blob** dhe shërbehen përmes një route të
+  mbrojtur me autentikim + kontroll tenant-i (`/api/documents/[id]/file`) — route-i i vetëm
+  që lexon nga Blob me `BLOB_READ_WRITE_TOKEN`, kurrë s'shpërndahet URL publike
 
 ## Si funksionon rrjedha e biznesit
 
@@ -126,9 +127,14 @@ dhe s'ka `firmId`, kështu që s'ka rrezik përzierjeje mes rolit tënd dhe atij
 - Chat mes klientit dhe kontabilistit, menaxhim stafi, kujtesa TVSH/paga, raporte — module të
   mëdha shtesë, jo pjesë e këtij MVP-je.
 
-## Shënim për prodhimin (Vercel)
+## Prodhimi (Vercel)
 
-Ruajtja e skedarëve në disk lokal (`storage/uploads`) funksionon vetëm për zhvillim lokal —
-në Vercel skedari nuk mbetet i qëndrueshëm mes kërkesave. Para se të deploy-ohet në Vercel,
-duhet migruar ngarkimi i skedarëve te **Vercel Blob**, dhe databaza te një Postgres i
-menaxhuar (p.sh. Neon, përmes Vercel Marketplace).
+Projekti është i deployuar në Vercel me:
+
+- **Databaza**: Neon Postgres (Vercel Marketplace) — `DATABASE_URL` provizionohet automatikisht;
+  `prisma migrate deploy` xhirohet si pjesë e `npm run build`.
+- **Skedarët**: Vercel Blob (store privat) — `BLOB_READ_WRITE_TOKEN` provizionohet automatikisht;
+  shih `src/lib/storage.ts`.
+
+Env vars të tjera (`AUTH_SECRET`, `PADDLE_*`, `BANK_TRANSFER_*`) konfigurohen te
+Vercel Dashboard → Settings → Environment Variables (ose `vercel env add`).
