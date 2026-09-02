@@ -1,0 +1,242 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  CLIENT
+}
+
+enum DocumentType {
+  INVOICE
+  EXPENSE
+  DOCUMENT
+}
+
+enum DocumentStatus {
+  NEW
+  REVIEWED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  LATE
+}
+
+enum FirmPlan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum TaskStatus {
+  PENDING
+  DONE
+}
+
+enum StaffRole {
+  OWNER
+  MEMBER
+}
+
+model Owner {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Firm {
+  id                   String   @id @default(cuid())
+  name                 String
+  contactEmail         String?
+  plan                 FirmPlan @default(STARTER)
+  clientLimit          Int      @default(25)
+  staffLimit           Int      @default(2)
+  active               Boolean  @default(true)
+  paddleCustomerId     String?  @unique
+  paddleSubscriptionId String?  @unique
+  subscriptionStatus   String?
+  createdAt            DateTime @default(now())
+
+  users         User[]
+  clients       Client[]
+  notifications Notification[]
+  tasks         Task[]
+  auditLogs     AuditLog[]
+  messages      Message[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(CLIENT)
+  staffRole    StaffRole @default(OWNER)
+  active       Boolean   @default(true)
+  firm         Firm      @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  firmId       String
+  client       Client?   @relation(fields: [clientId], references: [id])
+  clientId     String?
+  createdAt    DateTime  @default(now())
+
+  uploadedDocuments   Document[]               @relation("UploadedBy")
+  missingRequestsMade MissingDocumentRequest[] @relation("RequestedBy")
+  assignedTasks       Task[]                   @relation("AssignedTo")
+  createdTasks        Task[]                   @relation("CreatedBy")
+  messages            Message[]
+  auditLogs           AuditLog[]
+
+  @@index([firmId])
+}
+
+model Client {
+  id            String   @id @default(cuid())
+  firm          Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  firmId        String
+  name          String
+  companyNumber String?
+  contactPerson String?
+  email         String?
+  phone         String?
+  notes         String?
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  users           User[]
+  documents       Document[]
+  missingRequests MissingDocumentRequest[]
+  payments        Payment[]
+  notifications   Notification[]
+  tasks           Task[]
+  messages        Message[]
+
+  @@index([firmId])
+}
+
+model Document {
+  id           String         @id @default(cuid())
+  client       Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId     String
+  type         DocumentType
+  fileName     String
+  fileUrl      String
+  fileSize     Int
+  mimeType     String
+  status       DocumentStatus @default(NEW)
+  note         String?
+  uploadedBy   User?          @relation("UploadedBy", fields: [uploadedById], references: [id])
+  uploadedById String?
+  uploadedAt   DateTime       @default(now())
+  reviewedAt   DateTime?
+
+  fulfillsRequest MissingDocumentRequest?
+
+  @@index([clientId])
+}
+
+model MissingDocumentRequest {
+  id                 String    @id @default(cuid())
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId           String
+  title              String
+  description        String?
+  dueDate            DateTime?
+  requestedAt        DateTime  @default(now())
+  requestedBy        User?     @relation("RequestedBy", fields: [requestedById], references: [id])
+  requestedById      String?
+  resolvedAt         DateTime?
+  resolvedDocument   Document? @relation(fields: [resolvedDocumentId], references: [id])
+  resolvedDocumentId String?   @unique
+
+  @@index([clientId])
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  client      Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    String
+  description String
+  amount      Decimal       @db.Decimal(10, 2)
+  dueDate     DateTime
+  paidAt      DateTime?
+  status      PaymentStatus @default(PENDING)
+  recurring   Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  @@index([clientId])
+}
+
+model Task {
+  id           String     @id @default(cuid())
+  firm         Firm       @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  firmId       String
+  client       Client?    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId     String?
+  title        String
+  description  String?
+  dueDate      DateTime?
+  status       TaskStatus @default(PENDING)
+  assignedTo   User?      @relation("AssignedTo", fields: [assignedToId], references: [id])
+  assignedToId String?
+  createdBy    User?      @relation("CreatedBy", fields: [createdById], references: [id])
+  createdById  String?
+  completedAt  DateTime?
+  createdAt    DateTime   @default(now())
+
+  @@index([firmId])
+  @@index([clientId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  firm      Firm      @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  firmId    String
+  client    Client?   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId  String?
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([firmId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  firm       Firm     @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  firmId     String
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorId    String?
+  actorName  String
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([firmId, createdAt])
+}
+
+model Message {
+  id         String    @id @default(cuid())
+  firm       Firm      @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  firmId     String
+  client     Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String
+  sender     User?     @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  senderId   String?
+  senderRole Role
+  body       String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([clientId, createdAt])
+}

@@ -1,36 +1,134 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kontabilisti — Multi-tenant SaaS për studio kontabël
 
-## Getting Started
+Sistem multi-tenant: çdo **studio kontabël (Firm)** ka tenant-in e vet, të izoluar plotësisht
+në backend. Studio A nuk mund të shohë asnjë të dhënë të Studios B — as edhe duke hamendësuar
+URL-të (kontrollohet në çdo query dhe Server Action, jo vetëm duke fshehur butonat).
 
-First, run the development server:
+Brenda çdo studioje, kontabilisti (rol `ADMIN`) menaxhon klientët e vet. Çdo klient ka portalin
+e vet (rol `CLIENT`) ku ngarkon fatura, shpenzime dhe dokumente; kontabilisti i sheh të gjitha
+në një panel të vetëm, me një pamje shëndeti të klientëve (🔴 mungojnë dokumente / 🟡 për
+shqyrtim / 🟢 në rregull) dhe njoftime kur një klient ngarkon diçka.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Stack
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Next.js (App Router) + TypeScript + Tailwind + shadcn/ui
+- PostgreSQL + Prisma
+- NextAuth v5 (Credentials) me tre role: `OWNER` (ti, pronari i platformës), `ADMIN`
+  (kontabilisti i një studioje), `CLIENT` (klienti i tij)
+- Skedarët ruhen lokalisht te `storage/uploads/` dhe shërbehen përmes një route të mbrojtur
+  me autentikim + kontroll tenant-i (`/api/documents/[id]/file`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Si funksionon rrjedha e biznesit
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Një kontabilist i ri regjistrohet vetë te `/signup`, me dy mënyra pagese:
+   - **Kartë krediti** — checkout overlay i Paddle; llogaria (Firm + admin User) krijohet
+     automatikisht nga webhook-u `/api/paddle/webhook` kur pagesa/abonimi konfirmohet.
+   - **Transfertë bankare** — llogaria krijohet menjëherë por `active: false`
+     (`subscriptionStatus: "pending_bank_transfer"`); kontabilisti sheh detajet e transfertës te
+     `/signup/bank-transfer`, por s'mund të kyçet deri sa **ti (Owner)** ta konfirmosh.
+2. Alternativisht, ti (Owner) mund të krijosh studion manualisht te `/owner/new` (p.sh. pagesë
+   e rregulluar jashtë sistemit) — plotëson emrin e studios, zgjedh paketën, dhe krijon
+   kredencialet e para të kyçjes për kontabilistin.
+3. **Ti (Owner)** kyçesh te `/owner` — shikon të gjitha studiot kontabël, sa klientë kanë
+   kundrejt limitit të paketës, paketën e tyre, dhe statusin e faturimit (Paddle / transfertë
+   bankare / manuale). Për regjistrimet me transfertë bankare pritëse, butoni "Konfirmo
+   pagesën & aktivizo" e aktivizon llogarinë pasi të verifikosh transfertën.
+4. **Kontabilisti** kyçet te `/dashboard` me kredencialet e tij dhe regjistron vetë klientët e
+   tij — deri në limitin e paketës (i zbatuar në backend, jo vetëm UI).
+5. Nëse dikush ndalon pagesën (ose Paddle njofton anulim abonimi), ti klikon "Çaktivizo" te
+   `/owner` — kontabilisti dhe të gjithë klientët e tij nuk mund të kyçen më (kontrollohet në
+   `authorize()`, jo thjesht i fshehur).
 
-## Learn More
+Tabela `Owner` është krejtësisht e ndarë nga `User`/`Firm` — pronari s'i përket asnjë studioje
+dhe s'ka `firmId`, kështu që s'ka rrezik përzierjeje mes rolit tënd dhe atij të kontabilistëve.
 
-To learn more about Next.js, take a look at the following resources:
+## Modeli multi-tenant
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `Firm` — studio kontabël; ka `plan` (Starter/Professional/Enterprise) dhe
+  `clientLimit` sipas paketës.
+- Çdo `User` (ADMIN ose CLIENT) i përket një `Firm`-i të vetëm (`firmId`).
+- Çdo `Client` i përket një `Firm`-i të vetëm (`firmId`).
+- **Çdo query/action e administratorit filtron gjithmonë me `firmId = user.firmId`** —
+  shih `src/lib/tenant.ts` (funksione `assert*InFirm`) dhe `src/lib/actions/*`. Nëse dikush
+  provon të hyjë te një klient/dokument/pagesë e një studioje tjetër (edhe duke ndryshuar
+  ID-në në URL), backend-i kthen 404/gabim — jo vetëm që butoni fshihet në UI.
+- Krijimi i klientit të ri kontrollohet kundrejt `firm.clientLimit` (paketa e blerë).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Konfigurimi lokal
 
-## Deploy on Vercel
+1. Kopjo `.env.example` në `.env` dhe plotëso `DATABASE_URL` me lidhjen te PostgreSQL lokale,
+   dhe `AUTH_SECRET` me një vlerë të rastësishme (`openssl rand -base64 32`).
+   - Për regjistrim vetë-shërbimi me **kartë krediti** (Paddle): shto `PADDLE_API_KEY` dhe
+     `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` nga Paddle > Developer tools > Authentication (sandbox
+     mjafton për zhvillim), pastaj xhiro `npm run paddle:setup` për të krijuar paketat/çmimet
+     dhe për të marrë `NEXT_PUBLIC_PADDLE_PRICE_*`. `PADDLE_NOTIFICATION_WEBHOOK_SECRET` vjen
+     nga një Notification destination te Paddle Dashboard që tregon te `/api/paddle/webhook`
+     (kërkon URL publike — p.sh. `ngrok`, ose lidhet kur të kesh domain në prodhim).
+   - Për regjistrim me **transfertë bankare**: plotëso `BANK_TRANSFER_BANK_NAME`,
+     `BANK_TRANSFER_HOLDER`, `BANK_TRANSFER_IBAN` (dhe opsionalisht `BANK_TRANSFER_SWIFT`).
+2. Krijo databazën dhe ekzekuto migrimet:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```bash
+   npx prisma migrate dev
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. (Opsionale) Mbush databazën me të dhëna demo — **2 studio kontabël të izoluara nga njëra-tjetra**:
+
+   ```bash
+   npx prisma db seed
+   ```
+
+   Kredencialet demo pas seed-it:
+
+   | Roli | Email | Fjalëkalim |
+   |---|---|---|
+   | **Owner** (pronari, `/owner`) | `freskimkerolli9@gmail.com` | shiko output-in e `npx prisma db seed` |
+   | Kontabilisti — Studio ABC (ABC, XYZ, Beta, Delta) | `kontabilisti@example.com` | `admin123` |
+   | Klient shembull — ABC SH.P.K. | `abc@example.com` | `klient123` |
+   | Kontabilisti — Firma Kontabël B (X1, X2, X3) | `kontabilisti-b@example.com` | `admin123` |
+   | Klient shembull — X1 SH.P.K. | `x1@example.com` | `klient123` |
+
+   Provo: kyçu si `kontabilisti@example.com`, hap një klient, kopjo URL-në e detajeve të tij,
+   pastaj kyçu si `kontabilisti-b@example.com` dhe ngjit atë URL — do të marrësh 404.
+
+4. Nis serverin e zhvillimit:
+
+   ```bash
+   npm run dev
+   ```
+
+   Hap [http://localhost:3000](http://localhost:3000).
+
+## Struktura kryesore
+
+- `src/app/dashboard/*` — paneli i kontabilistit, gjithmonë brenda tenant-it të vet (statistika,
+  gjendja e klientëve, lista e klientëve, detajet e klientit me tabe dokumente / dokumente që
+  mungojnë (kërkesë e shumëfishtë me një klik) / pagesa).
+- `src/app/portal/*` — portali i klientit (ngarkim dokumentesh, gjendja e pagesave, kërkesat
+  për dokumente që mungojnë).
+- `src/lib/actions/*` — Server Actions për të gjitha mutacionet, secila e mbrojtur me kontroll
+  roli **dhe** tenant-i.
+- `src/lib/tenant.ts` — helpers `assertClientInFirm` / `assertDocumentInFirm` / etj. — pika e
+  vetme ku kontrollohet pronësia e një resursi para çdo mutacioni.
+- `src/components/notification-bell.tsx` — zilja e njoftimeve (kontabilisti njoftohet kur
+  klienti ngarkon dokumente).
+- `src/app/owner/*` — paneli yt si pronar platforme (listë studiosh, krijim studioje +
+  kontabilisti të parë, ndryshim pakete, aktivizim/çaktivizim).
+- `prisma/schema.prisma` — modeli i të dhënave (Owner, Firm, User, Client, Document,
+  MissingDocumentRequest, Payment, Notification).
+- `prisma/seed.ts` — të dhëna demo: 1 owner + 2 studio.
+
+## Çfarë s'është ndërtuar ende (roadmap)
+
+- **Email/SMS** kur kontabilisti klikon "Kërko dokumentet" — sot klienti e sheh kërkesën vetëm
+  kur hyn në portal; dërgimi aktiv (email/SMS) kërkon një provider (p.sh. Resend/Twilio) dhe
+  çelësa API.
+- Chat mes klientit dhe kontabilistit, menaxhim stafi, kujtesa TVSH/paga, raporte — module të
+  mëdha shtesë, jo pjesë e këtij MVP-je.
+
+## Shënim për prodhimin (Vercel)
+
+Ruajtja e skedarëve në disk lokal (`storage/uploads`) funksionon vetëm për zhvillim lokal —
+në Vercel skedari nuk mbetet i qëndrueshëm mes kërkesave. Para se të deploy-ohet në Vercel,
+duhet migruar ngarkimi i skedarëve te **Vercel Blob**, dhe databaza te një Postgres i
+menaxhuar (p.sh. Neon, përmes Vercel Marketplace).
