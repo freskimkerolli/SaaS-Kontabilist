@@ -10,9 +10,6 @@
     "lint": "eslint",
     "paddle:setup": "tsx scripts/paddle-setup.ts"
   },
-  "prisma": {
-    "seed": "tsx prisma/seed.ts"
-  },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
     "@base-ui/react": "^1.7.0",
