@@ -284,9 +284,19 @@ export function LivePricingCards({
           </DialogHeader>
 
           <Tabs value={signupMethod} onValueChange={(v) => setSignupMethod(v as typeof signupMethod)}>
-            <TabsList className="w-full">
-              <TabsTrigger value="card">Kartë krediti</TabsTrigger>
-              <TabsTrigger value="bank_transfer">Transfertë bankare</TabsTrigger>
+            <TabsList className="h-11 w-full bg-muted p-1">
+              <TabsTrigger
+                value="card"
+                className="font-semibold text-foreground/70 data-active:bg-indigo-600 data-active:text-white data-active:shadow-md dark:data-active:bg-indigo-600"
+              >
+                Kartë krediti
+              </TabsTrigger>
+              <TabsTrigger
+                value="bank_transfer"
+                className="font-semibold text-foreground/70 data-active:bg-indigo-600 data-active:text-white data-active:shadow-md dark:data-active:bg-indigo-600"
+              >
+                Transfertë bankare
+              </TabsTrigger>
             </TabsList>
           </Tabs>
 

@@ -78,9 +78,19 @@ export function SignupForm({ defaultPlan }: { defaultPlan: string }) {
       <div className="space-y-2">
         <Label>Mënyra e pagesës</Label>
         <Tabs value={method} onValueChange={(value) => setMethod(value as PaymentMethod)}>
-          <TabsList className="w-full">
-            <TabsTrigger value="card">Kartë krediti</TabsTrigger>
-            <TabsTrigger value="bank_transfer">Transfertë bankare</TabsTrigger>
+          <TabsList className="h-11 w-full bg-muted p-1">
+            <TabsTrigger
+              value="card"
+              className="font-semibold text-foreground/70 data-active:bg-indigo-600 data-active:text-white data-active:shadow-md dark:data-active:bg-indigo-600"
+            >
+              Kartë krediti
+            </TabsTrigger>
+            <TabsTrigger
+              value="bank_transfer"
+              className="font-semibold text-foreground/70 data-active:bg-indigo-600 data-active:text-white data-active:shadow-md dark:data-active:bg-indigo-600"
+            >
+              Transfertë bankare
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         <p className="text-xs text-muted-foreground">
