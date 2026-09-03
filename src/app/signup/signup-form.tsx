@@ -60,6 +60,7 @@ export function SignupForm({ defaultPlan }: { defaultPlan: string }) {
         customData,
         settings: {
           successUrl: `${window.location.origin}/signup/success?email=${encodeURIComponent(customData.adminEmail)}`,
+          allowedPaymentMethods: ["card", "paypal", "apple_pay", "saved_payment_methods"],
         },
       });
     });

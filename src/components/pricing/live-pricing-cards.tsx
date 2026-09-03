@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import { Check, Sparkles } from "lucide-react";
@@ -19,9 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { changeSubscriptionPlan, prepareCardCheckout } from "@/lib/actions/billing";
+import { changeSubscriptionPlan, prepareCardCheckout, startSignup } from "@/lib/actions/billing";
 import type { BillingInterval, Plan } from "@/lib/plans";
 import type { Tier } from "@/lib/pricing-tiers";
+
+// Paddle mbështet edhe google_pay, po e lëmë jashtë listës që të mos shfaqet në overlay —
+// transfertë bankare është alternativa jonë, jo një metodë e Paddle-s.
+const ALLOWED_PAYMENT_METHODS = ["card", "paypal", "apple_pay", "saved_payment_methods"] as const;
 
 export type ResolvedTier = Tier & { priceId: { month: string | null; year: string | null } };
 
@@ -57,6 +61,8 @@ export function LivePricingCards({
   const [signupTier, setSignupTier] = useState<ResolvedTier | null>(null);
   const [signupError, setSignupError] = useState<string | null>(null);
   const [signupPending, setSignupPending] = useState(false);
+  const [signupMethod, setSignupMethod] = useState<"card" | "bank_transfer">("card");
+  const [bankState, bankFormAction, bankPending] = useActionState(startSignup, { error: null });
 
   // Mos e vendos kurrë mjedisin në heshtje — dështo qartë nëse env var mungon, që të mos xhirojmë
   // kundrejt llogarisë së gabuar të Paddle.
@@ -116,6 +122,7 @@ export function LivePricingCards({
         displayMode: "overlay",
         variant: "one-page",
         successUrl: `${window.location.origin}/welcome?email=${encodeURIComponent(email)}`,
+        allowedPaymentMethods: [...ALLOWED_PAYMENT_METHODS],
       },
     });
   }
@@ -157,6 +164,7 @@ export function LivePricingCards({
     }
 
     setSignupTier(tier);
+    setSignupMethod("card");
     setSignupError(null);
   }
 
@@ -269,39 +277,83 @@ export function LivePricingCards({
           <DialogHeader>
             <DialogTitle>Krijo llogarinë — {signupTier?.name}</DialogTitle>
             <DialogDescription>
-              Do të hapet pagesa e sigurt e Paddle. Llogaria aktivizohet automatikisht sapo pagesa konfirmohet.
+              {signupMethod === "card"
+                ? "Do të hapet pagesa e sigurt e Paddle. Llogaria aktivizohet automatikisht sapo pagesa konfirmohet."
+                : "Krijo llogarinë tani dhe bëj transfertën sipas detajeve që të shfaqen. Llogaria aktivizohet sapo të konfirmojmë pagesën."}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSignupSubmit} className="space-y-3">
-            <div className="space-y-2">
-              <Label htmlFor="firmName">Emri i studios kontabël</Label>
-              <Input id="firmName" name="firmName" placeholder="p.sh. Studio ABC" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="adminName">Emri yt</Label>
-              <Input id="adminName" name="adminName" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="adminEmail">Email për kyçje</Label>
-              <Input
-                id="adminEmail"
-                name="adminEmail"
-                type="email"
-                defaultValue={prefillEmail}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="adminPassword">Fjalëkalimi</Label>
-              <Input id="adminPassword" name="adminPassword" type="password" required minLength={6} />
-            </div>
-            {signupError && <p className="text-sm text-destructive">{signupError}</p>}
-            <DialogFooter>
-              <Button type="submit" className="w-full" disabled={signupPending}>
-                {signupPending ? "Duke përgatitur..." : "Vazhdo te pagesa"}
-              </Button>
-            </DialogFooter>
-          </form>
+
+          <Tabs value={signupMethod} onValueChange={(v) => setSignupMethod(v as typeof signupMethod)}>
+            <TabsList className="w-full">
+              <TabsTrigger value="card">Kartë krediti</TabsTrigger>
+              <TabsTrigger value="bank_transfer">Transfertë bankare</TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {signupMethod === "card" ? (
+            <form onSubmit={handleSignupSubmit} className="space-y-3">
+              <div className="space-y-2">
+                <Label htmlFor="firmName">Emri i studios kontabël</Label>
+                <Input id="firmName" name="firmName" placeholder="p.sh. Studio ABC" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="adminName">Emri yt</Label>
+                <Input id="adminName" name="adminName" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="adminEmail">Email për kyçje</Label>
+                <Input
+                  id="adminEmail"
+                  name="adminEmail"
+                  type="email"
+                  defaultValue={prefillEmail}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="adminPassword">Fjalëkalimi</Label>
+                <Input id="adminPassword" name="adminPassword" type="password" required minLength={6} />
+              </div>
+              {signupError && <p className="text-sm text-destructive">{signupError}</p>}
+              <DialogFooter>
+                <Button type="submit" className="w-full" disabled={signupPending}>
+                  {signupPending ? "Duke përgatitur..." : "Vazhdo te pagesa"}
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <form action={bankFormAction} className="space-y-3">
+              <input type="hidden" name="plan" value={signupTier?.plan ?? ""} />
+              <div className="space-y-2">
+                <Label htmlFor="bt-firmName">Emri i studios kontabël</Label>
+                <Input id="bt-firmName" name="firmName" placeholder="p.sh. Studio ABC" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bt-adminName">Emri yt</Label>
+                <Input id="bt-adminName" name="adminName" required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bt-adminEmail">Email për kyçje</Label>
+                <Input
+                  id="bt-adminEmail"
+                  name="adminEmail"
+                  type="email"
+                  defaultValue={prefillEmail}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bt-adminPassword">Fjalëkalimi</Label>
+                <Input id="bt-adminPassword" name="adminPassword" type="password" required minLength={6} />
+              </div>
+              {bankState.error && <p className="text-sm text-destructive">{bankState.error}</p>}
+              <DialogFooter>
+                <Button type="submit" className="w-full" disabled={bankPending}>
+                  {bankPending ? "Duke krijuar llogarinë..." : "Krijo llogarinë"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>
