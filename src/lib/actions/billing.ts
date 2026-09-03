@@ -5,7 +5,16 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getBankTransferDetails } from "@/lib/bank-transfer";
-import { getPaddlePriceId, PLAN_LIMITS, PLAN_OPTIONS, PLAN_STAFF_LIMIT, type Plan } from "@/lib/plans";
+import { requireAdmin, isFirmOwner } from "@/lib/session";
+import { requirePaddle } from "@/lib/paddle";
+import {
+  getPaddlePriceId,
+  PLAN_LIMITS,
+  PLAN_OPTIONS,
+  PLAN_STAFF_LIMIT,
+  type BillingInterval,
+  type Plan,
+} from "@/lib/plans";
 
 export type ActionState = { error: string | null };
 
@@ -98,7 +107,8 @@ export async function prepareCardCheckout(formData: FormData): Promise<CardCheck
   const { data } = validated;
 
   const plan = data.plan as Plan;
-  const priceId = getPaddlePriceId(plan);
+  const interval = (formData.get("interval") as BillingInterval | null) ?? "month";
+  const priceId = getPaddlePriceId(plan, interval);
   if (!priceId) {
     return {
       error: "Kjo paketë nuk mbështet regjistrim vetë-shërbimi ende. Na kontakto direkt.",
@@ -121,4 +131,37 @@ export async function prepareCardCheckout(formData: FormData): Promise<CardCheck
       },
     },
   };
+}
+
+export type ChangePlanState = { error: string | null };
+
+export async function changeSubscriptionPlan(
+  plan: Plan,
+  interval: BillingInterval
+): Promise<ChangePlanState> {
+  const admin = await requireAdmin();
+  if (!isFirmOwner(admin)) {
+    return { error: "Vetëm pronari i studios mund të ndryshojë paketën e faturimit." };
+  }
+
+  const firm = await prisma.firm.findUnique({ where: { id: admin.firmId } });
+  if (!firm?.paddleSubscriptionId) {
+    return {
+      error: "Studio jote nuk ka një abonim aktiv me kartë krediti. Kontakto pronarin e platformës.",
+    };
+  }
+
+  const priceId = getPaddlePriceId(plan, interval);
+  if (!priceId) {
+    return { error: "Kjo paketë nuk është e disponueshme ende." };
+  }
+
+  const paddle = requirePaddle();
+  await paddle.subscriptions.update(firm.paddleSubscriptionId, {
+    items: [{ priceId, quantity: 1 }],
+    prorationBillingMode: "prorated_immediately",
+  });
+
+  // Firm.plan përditësohet nga webhook-u SubscriptionUpdated, jo këtu — shmang garën mes dy shkrimeve.
+  return { error: null };
 }

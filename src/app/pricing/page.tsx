@@ -1,10 +1,14 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Check, Clock, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { MarketingHeader } from "@/components/marketing-header";
-import { PlanCards } from "@/components/plan-cards";
-import { PLAN_LABELS, PLAN_OPTIONS, PLAN_STAFF_LIMIT, type Plan } from "@/lib/plans";
+import { LivePricingCards, type ResolvedTier } from "@/components/pricing/live-pricing-cards";
+import { getCurrentUser, isFirmOwner } from "@/lib/session";
+import { prisma } from "@/lib/prisma";
+import { getPaddlePriceId, PLAN_LABELS, PLAN_OPTIONS, PLAN_STAFF_LIMIT, type Plan } from "@/lib/plans";
+import { TIERS } from "@/lib/pricing-tiers";
 
 type Cell =
   | { type: "check" }
@@ -112,7 +116,36 @@ function CellDisplay({ cell }: { cell: Cell }) {
   );
 }
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const requestHeaders = await headers();
+  // Vercel vendos këtë header vetë; nëse mungon, s'i dërgojmë asgjë Paddle-s dhe ajo e zbulon
+  // vendndodhjen automatikisht nga IP-ja e vizitorit.
+  const country = requestHeaders.get("x-vercel-ip-country") ?? undefined;
+
+  const user = await getCurrentUser();
+  const isAdmin = user?.role === "ADMIN";
+  let firmOwner = false;
+  let hasActiveSubscription = false;
+  let currentPlan: Plan | null = null;
+
+  if (isAdmin && user?.firmId) {
+    firmOwner = isFirmOwner(user);
+    const firm = await prisma.firm.findUnique({
+      where: { id: user.firmId },
+      select: { plan: true, paddleSubscriptionId: true },
+    });
+    hasActiveSubscription = Boolean(firm?.paddleSubscriptionId);
+    currentPlan = firm?.plan ?? null;
+  }
+
+  const resolvedTiers: ResolvedTier[] = TIERS.map((tier) => ({
+    ...tier,
+    priceId: {
+      month: getPaddlePriceId(tier.plan, "month"),
+      year: getPaddlePriceId(tier.plan, "year"),
+    },
+  }));
+
   return (
     <div className="min-h-screen bg-muted/30">
       <MarketingHeader />
@@ -124,7 +157,15 @@ export default function PricingPage() {
           </p>
         </div>
 
-        <PlanCards />
+        <LivePricingCards
+          tiers={resolvedTiers}
+          country={country}
+          prefillEmail={user?.email ?? undefined}
+          isAdmin={isAdmin}
+          isFirmOwner={firmOwner}
+          hasActiveSubscription={hasActiveSubscription}
+          currentPlan={currentPlan}
+        />
 
         <Card>
           <CardContent className="overflow-x-auto p-0">

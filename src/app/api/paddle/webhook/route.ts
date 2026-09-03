@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
 
       const priceId = subscription.items[0]?.price?.id;
       const plan =
-        (priceId ? getPlanFromPaddlePriceId(priceId) : null) ??
+        (priceId ? getPlanFromPaddlePriceId(priceId)?.plan : null) ??
         (customData.plan as keyof typeof PLAN_LIMITS) ??
         "STARTER";
 
@@ -70,7 +70,8 @@ export async function POST(req: NextRequest) {
       if (!firm) break;
 
       const priceId = subscription.items[0]?.price?.id;
-      const plan = priceId ? getPlanFromPaddlePriceId(priceId) : null;
+      const resolved = priceId ? getPlanFromPaddlePriceId(priceId) : null;
+      const plan = resolved?.plan ?? null;
       const goodStanding = ["active", "trialing"].includes(subscription.status);
 
       await prisma.firm.update({
