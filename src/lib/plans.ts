@@ -40,30 +40,36 @@ export const PLAN_PRICE_CENTS_YEARLY: Record<Plan, number> = {
   ENTERPRISE: PLAN_PRICE_CENTS.ENTERPRISE * 10,
 };
 
-// Publike (NEXT_PUBLIC_) sepse ID-të e çmimit duhen edhe në checkout overlay në browser — nuk janë sekrete.
+// Checkout-i tani është plotësisht server-side (Stripe Checkout Session + redirect), kështu që
+// ID-të e çmimit s'kanë nevojë të jenë NEXT_PUBLIC_ — s'shkojnë kurrë te browser-i drejtpërdrejt.
 const PLAN_ENV_KEYS: Record<Plan, Record<BillingInterval, string>> = {
   STARTER: {
-    month: "NEXT_PUBLIC_PADDLE_PRICE_STARTER",
-    year: "NEXT_PUBLIC_PADDLE_PRICE_STARTER_YEARLY",
+    month: "STRIPE_PRICE_STARTER_MONTH",
+    year: "STRIPE_PRICE_STARTER_YEAR",
   },
   PROFESSIONAL: {
-    month: "NEXT_PUBLIC_PADDLE_PRICE_PROFESSIONAL",
-    year: "NEXT_PUBLIC_PADDLE_PRICE_PROFESSIONAL_YEARLY",
+    month: "STRIPE_PRICE_PROFESSIONAL_MONTH",
+    year: "STRIPE_PRICE_PROFESSIONAL_YEAR",
   },
   ENTERPRISE: {
-    month: "NEXT_PUBLIC_PADDLE_PRICE_ENTERPRISE",
-    year: "NEXT_PUBLIC_PADDLE_PRICE_ENTERPRISE_YEARLY",
+    month: "STRIPE_PRICE_ENTERPRISE_MONTH",
+    year: "STRIPE_PRICE_ENTERPRISE_YEAR",
   },
 };
 
-export function getPaddlePriceId(plan: Plan, interval: BillingInterval = "month"): string | null {
+export function formatPlanPrice(plan: Plan, interval: BillingInterval): string {
+  const cents = interval === "month" ? PLAN_PRICE_CENTS[plan] : PLAN_PRICE_CENTS_YEARLY[plan];
+  return `€${(cents / 100).toFixed(2)}`;
+}
+
+export function getStripePriceId(plan: Plan, interval: BillingInterval = "month"): string | null {
   return process.env[PLAN_ENV_KEYS[plan][interval]] ?? null;
 }
 
-export function getPlanFromPaddlePriceId(priceId: string): { plan: Plan; interval: BillingInterval } | null {
+export function getPlanFromStripePriceId(priceId: string): { plan: Plan; interval: BillingInterval } | null {
   for (const plan of PLAN_OPTIONS) {
     for (const interval of ["month", "year"] as BillingInterval[]) {
-      if (getPaddlePriceId(plan, interval) === priceId) return { plan, interval };
+      if (getStripePriceId(plan, interval) === priceId) return { plan, interval };
     }
   }
   return null;

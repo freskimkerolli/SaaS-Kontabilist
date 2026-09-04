@@ -21,9 +21,10 @@ shqyrtim / 🟢 në rregull) dhe njoftime kur një klient ngarkon diçka.
 
 ## Si funksionon rrjedha e biznesit
 
-1. Një kontabilist i ri regjistrohet vetë te `/signup`, me dy mënyra pagese:
-   - **Kartë krediti** — checkout overlay i Paddle; llogaria (Firm + admin User) krijohet
-     automatikisht nga webhook-u `/api/paddle/webhook` kur pagesa/abonimi konfirmohet.
+1. Një kontabilist i ri regjistrohet vetë te `/pricing`, me dy mënyra pagese:
+   - **Kartë krediti** — Stripe Checkout (redirect server-side, me Stripe Tax për TVSH); llogaria
+     (Firm + admin User) krijohet automatikisht nga webhook-u `/api/stripe/webhook` kur
+     `checkout.session.completed` konfirmohet.
    - **Transfertë bankare** — llogaria krijohet menjëherë por `active: false`
      (`subscriptionStatus: "pending_bank_transfer"`); kontabilisti sheh detajet e transfertës te
      `/signup/bank-transfer`, por s'mund të kyçet deri sa **ti (Owner)** ta konfirmosh.
@@ -31,12 +32,12 @@ shqyrtim / 🟢 në rregull) dhe njoftime kur një klient ngarkon diçka.
    e rregulluar jashtë sistemit) — plotëson emrin e studios, zgjedh paketën, dhe krijon
    kredencialet e para të kyçjes për kontabilistin.
 3. **Ti (Owner)** kyçesh te `/owner` — shikon të gjitha studiot kontabël, sa klientë kanë
-   kundrejt limitit të paketës, paketën e tyre, dhe statusin e faturimit (Paddle / transfertë
+   kundrejt limitit të paketës, paketën e tyre, dhe statusin e faturimit (Stripe / transfertë
    bankare / manuale). Për regjistrimet me transfertë bankare pritëse, butoni "Konfirmo
    pagesën & aktivizo" e aktivizon llogarinë pasi të verifikosh transfertën.
 4. **Kontabilisti** kyçet te `/dashboard` me kredencialet e tij dhe regjistron vetë klientët e
    tij — deri në limitin e paketës (i zbatuar në backend, jo vetëm UI).
-5. Nëse dikush ndalon pagesën (ose Paddle njofton anulim abonimi), ti klikon "Çaktivizo" te
+5. Nëse dikush ndalon pagesën (ose Stripe njofton anulim abonimi), ti klikon "Çaktivizo" te
    `/owner` — kontabilisti dhe të gjithë klientët e tij nuk mund të kyçen më (kontrollohet në
    `authorize()`, jo thjesht i fshehur).
 
@@ -59,12 +60,14 @@ dhe s'ka `firmId`, kështu që s'ka rrezik përzierjeje mes rolit tënd dhe atij
 
 1. Kopjo `.env.example` në `.env` dhe plotëso `DATABASE_URL` me lidhjen te PostgreSQL lokale,
    dhe `AUTH_SECRET` me një vlerë të rastësishme (`openssl rand -base64 32`).
-   - Për regjistrim vetë-shërbimi me **kartë krediti** (Paddle): shto `PADDLE_API_KEY` dhe
-     `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` nga Paddle > Developer tools > Authentication (sandbox
-     mjafton për zhvillim), pastaj xhiro `npm run paddle:setup` për të krijuar paketat/çmimet
-     dhe për të marrë `NEXT_PUBLIC_PADDLE_PRICE_*`. `PADDLE_NOTIFICATION_WEBHOOK_SECRET` vjen
-     nga një Notification destination te Paddle Dashboard që tregon te `/api/paddle/webhook`
-     (kërkon URL publike — p.sh. `ngrok`, ose lidhet kur të kesh domain në prodhim).
+   - Për regjistrim vetë-shërbimi me **kartë krediti** (Stripe): shto `STRIPE_SECRET_KEY` nga
+     Stripe Dashboard → Developers → API keys (test mode mjafton për zhvillim), pastaj xhiro
+     `npm run stripe:setup` për të krijuar produktet/çmimet dhe për të marrë `STRIPE_PRICE_*`.
+     `STRIPE_WEBHOOK_SECRET` vjen nga një endpoint webhook te Stripe Dashboard → Developers →
+     Webhooks që tregon te `/api/stripe/webhook` (kërkon URL publike — p.sh. `stripe listen`
+     lokalisht, ose lidhet kur të kesh domain në prodhim), i regjistruar për eventet
+     `checkout.session.completed`, `customer.subscription.updated`,
+     `customer.subscription.deleted`.
    - Për regjistrim me **transfertë bankare**: plotëso `BANK_TRANSFER_BANK_NAME`,
      `BANK_TRANSFER_HOLDER`, `BANK_TRANSFER_IBAN` (dhe opsionalisht `BANK_TRANSFER_SWIFT`).
 2. Krijo databazën dhe ekzekuto migrimet:

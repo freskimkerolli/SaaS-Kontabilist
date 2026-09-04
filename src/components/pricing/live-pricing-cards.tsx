@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { initializePaddle, type Paddle } from "@paddle/paddle-js";
 import { Check, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,19 +18,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { changeSubscriptionPlan, prepareCardCheckout, startSignup } from "@/lib/actions/billing";
-import type { BillingInterval, Plan } from "@/lib/plans";
+import { changeSubscriptionPlan, startSignup, startStripeCheckout } from "@/lib/actions/billing";
+import { formatPlanPrice, type BillingInterval, type Plan } from "@/lib/plans";
 import type { Tier } from "@/lib/pricing-tiers";
-
-// Paddle mbështet edhe google_pay, po e lëmë jashtë listës që të mos shfaqet në overlay —
-// transfertë bankare është alternativa jonë, jo një metodë e Paddle-s.
-const ALLOWED_PAYMENT_METHODS = ["card", "paypal", "apple_pay", "saved_payment_methods"] as const;
 
 export type ResolvedTier = Tier & { priceId: { month: string | null; year: string | null } };
 
 interface LivePricingCardsProps {
   tiers: ResolvedTier[];
-  country?: string;
   prefillEmail?: string;
   isAdmin: boolean;
   isFirmOwner: boolean;
@@ -39,11 +33,8 @@ interface LivePricingCardsProps {
   currentPlan?: Plan | null;
 }
 
-type PriceMap = Record<string, string>;
-
 export function LivePricingCards({
   tiers,
-  country,
   prefillEmail,
   isAdmin,
   isFirmOwner,
@@ -52,79 +43,17 @@ export function LivePricingCards({
 }: LivePricingCardsProps) {
   const router = useRouter();
   const [interval, setInterval] = useState<BillingInterval>("month");
-  const [paddle, setPaddle] = useState<Paddle | null>(null);
-  const [prices, setPrices] = useState<PriceMap>({});
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const [signupTier, setSignupTier] = useState<ResolvedTier | null>(null);
-  const [signupError, setSignupError] = useState<string | null>(null);
-  const [signupPending, setSignupPending] = useState(false);
   const [signupMethod, setSignupMethod] = useState<"card" | "bank_transfer">("card");
+  const [cardState, cardFormAction, cardPending] = useActionState(startStripeCheckout, { error: null });
   const [bankState, bankFormAction, bankPending] = useActionState(startSignup, { error: null });
-
-  // Mos e vendos kurrë mjedisin në heshtje — dështo qartë nëse env var mungon, që të mos xhirojmë
-  // kundrejt llogarisë së gabuar të Paddle.
-  const paddleEnv = process.env.NEXT_PUBLIC_PADDLE_ENV;
-  const paddleToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
-  const envError =
-    paddleEnv !== "production" && paddleEnv !== "sandbox"
-      ? "NEXT_PUBLIC_PADDLE_ENV mungon ose ka vlerë të pavlefshme."
-      : !paddleToken
-        ? "NEXT_PUBLIC_PADDLE_CLIENT_TOKEN mungon."
-        : null;
-
-  useEffect(() => {
-    if (envError || !paddleToken) return;
-    initializePaddle({
-      token: paddleToken,
-      environment: paddleEnv as "production" | "sandbox",
-    }).then((instance) => {
-      if (instance) setPaddle(instance);
-    });
-  }, [envError, paddleEnv, paddleToken]);
-
-  useEffect(() => {
-    if (!paddle) return;
-    const items = tiers
-      .map((t) => (interval === "month" ? t.priceId.month : t.priceId.year))
-      .filter((id): id is string => Boolean(id))
-      .map((priceId) => ({ priceId, quantity: 1 }));
-    if (items.length === 0) return;
-
-    paddle
-      .PricePreview({
-        items,
-        ...(country ? { address: { countryCode: country } } : {}),
-      })
-      .then((res) => {
-        const map: PriceMap = {};
-        for (const lineItem of res.data.details.lineItems) {
-          map[lineItem.price.id] = lineItem.formattedTotals.total;
-        }
-        setPrices(map);
-      })
-      .catch(() => setError("S'u arrit të merren çmimet nga Paddle. Provo përsëri."));
-  }, [paddle, interval, country, tiers]);
 
   function priceIdFor(tier: ResolvedTier) {
     return interval === "month" ? tier.priceId.month : tier.priceId.year;
-  }
-
-  function openCheckout(priceId: string, customData: Record<string, string>, email: string) {
-    if (!paddle) return;
-    paddle.Checkout.open({
-      items: [{ priceId, quantity: 1 }],
-      customer: { email },
-      customData,
-      settings: {
-        displayMode: "overlay",
-        variant: "one-page",
-        successUrl: `${window.location.origin}/welcome?email=${encodeURIComponent(email)}`,
-        allowedPaymentMethods: [...ALLOWED_PAYMENT_METHODS],
-      },
-    });
   }
 
   function handleSubscribe(tier: ResolvedTier) {
@@ -165,41 +94,10 @@ export function LivePricingCards({
 
     setSignupTier(tier);
     setSignupMethod("card");
-    setSignupError(null);
-  }
-
-  function handleSignupSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!signupTier) return;
-    const priceId = priceIdFor(signupTier);
-    if (!priceId || !paddle) {
-      setSignupError("Pagesa nuk është gati ende. Provo përsëri pas pak sekondash.");
-      return;
-    }
-
-    const formData = new FormData(e.currentTarget);
-    formData.set("plan", signupTier.plan);
-    formData.set("interval", interval);
-
-    setSignupPending(true);
-    setSignupError(null);
-    prepareCardCheckout(formData).then((result) => {
-      setSignupPending(false);
-      if (result.error || !result.checkout) {
-        setSignupError(result.error ?? "Gabim i papritur.");
-        return;
-      }
-      const { customData } = result.checkout;
-      setSignupTier(null);
-      openCheckout(priceId, customData, customData.adminEmail);
-    });
   }
 
   return (
     <div className="space-y-8">
-      {envError && (
-        <p className="rounded-md bg-destructive/10 p-3 text-center text-sm text-destructive">{envError}</p>
-      )}
       {error && <p className="rounded-md bg-destructive/10 p-3 text-center text-sm text-destructive">{error}</p>}
       {notice && <p className="rounded-md bg-emerald-500/10 p-3 text-center text-sm text-emerald-700">{notice}</p>}
 
@@ -216,7 +114,6 @@ export function LivePricingCards({
         {tiers.map((tier) => {
           const recommended = tier.plan === "PROFESSIONAL";
           const priceId = priceIdFor(tier);
-          const formattedPrice = priceId ? prices[priceId] : null;
           const isCurrent = isAdmin && hasActiveSubscription && tier.plan === currentPlan;
 
           return (
@@ -239,12 +136,13 @@ export function LivePricingCards({
                 <CardTitle className="text-lg">{tier.name}</CardTitle>
                 <p className="text-sm text-muted-foreground">{tier.description}</p>
                 <p className="text-3xl font-semibold tracking-tight">
-                  {formattedPrice ?? "…"}
+                  {formatPlanPrice(tier.plan, interval)}
                   <span className="text-sm font-normal text-muted-foreground">
                     {" "}
                     /{interval === "month" ? "muaj" : "vit"}
                   </span>
                 </p>
+                <p className="text-xs text-muted-foreground">+ TVSH, sipas vendit tënd (llogaritet te pagesa)</p>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-4">
                 <ul className="space-y-2 text-sm text-muted-foreground">
@@ -278,7 +176,7 @@ export function LivePricingCards({
             <DialogTitle>Krijo llogarinë — {signupTier?.name}</DialogTitle>
             <DialogDescription>
               {signupMethod === "card"
-                ? "Do të hapet pagesa e sigurt e Paddle. Llogaria aktivizohet automatikisht sapo pagesa konfirmohet."
+                ? "Do të hapesh te pagesa e sigurt e Stripe. Llogaria aktivizohet automatikisht sapo pagesa konfirmohet."
                 : "Krijo llogarinë tani dhe bëj transfertën sipas detajeve që të shfaqen. Llogaria aktivizohet sapo të konfirmojmë pagesën."}
             </DialogDescription>
           </DialogHeader>
@@ -301,7 +199,9 @@ export function LivePricingCards({
           </Tabs>
 
           {signupMethod === "card" ? (
-            <form onSubmit={handleSignupSubmit} className="space-y-3">
+            <form action={cardFormAction} className="space-y-3">
+              <input type="hidden" name="plan" value={signupTier?.plan ?? ""} />
+              <input type="hidden" name="interval" value={interval} />
               <div className="space-y-2">
                 <Label htmlFor="firmName">Emri i studios kontabël</Label>
                 <Input id="firmName" name="firmName" placeholder="p.sh. Studio ABC" required />
@@ -324,10 +224,10 @@ export function LivePricingCards({
                 <Label htmlFor="adminPassword">Fjalëkalimi</Label>
                 <Input id="adminPassword" name="adminPassword" type="password" required minLength={6} />
               </div>
-              {signupError && <p className="text-sm text-destructive">{signupError}</p>}
+              {cardState.error && <p className="text-sm text-destructive">{cardState.error}</p>}
               <DialogFooter>
-                <Button type="submit" className="w-full" disabled={signupPending}>
-                  {signupPending ? "Duke përgatitur..." : "Vazhdo te pagesa"}
+                <Button type="submit" className="w-full" disabled={cardPending}>
+                  {cardPending ? "Duke përgatitur..." : "Vazhdo te pagesa"}
                 </Button>
               </DialogFooter>
             </form>

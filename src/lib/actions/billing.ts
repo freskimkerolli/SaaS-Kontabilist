@@ -1,14 +1,15 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getBankTransferDetails } from "@/lib/bank-transfer";
 import { requireAdmin, isFirmOwner } from "@/lib/session";
-import { requirePaddle } from "@/lib/paddle";
+import { requireStripe } from "@/lib/stripe";
 import {
-  getPaddlePriceId,
+  getStripePriceId,
   PLAN_LIMITS,
   PLAN_OPTIONS,
   PLAN_STAFF_LIMIT,
@@ -87,50 +88,49 @@ export async function startSignup(
   redirect(`/signup/bank-transfer?firm=${firm.id}`);
 }
 
-export type CardCheckoutState = {
-  error: string | null;
-  checkout: {
-    priceId: string;
-    customData: {
-      firmName: string;
-      adminName: string;
-      adminEmail: string;
-      passwordHash: string;
-      plan: string;
-    };
-  } | null;
-};
-
-export async function prepareCardCheckout(formData: FormData): Promise<CardCheckoutState> {
+export async function startStripeCheckout(
+  _prevState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
   const validated = await validateSignupFields(formData);
-  if (validated.error !== null) return { error: validated.error, checkout: null };
+  if (validated.error !== null) return { error: validated.error };
   const { data } = validated;
 
   const plan = data.plan as Plan;
   const interval = (formData.get("interval") as BillingInterval | null) ?? "month";
-  const priceId = getPaddlePriceId(plan, interval);
+  const priceId = getStripePriceId(plan, interval);
   if (!priceId) {
-    return {
-      error: "Kjo paketë nuk mbështet regjistrim vetë-shërbimi ende. Na kontakto direkt.",
-      checkout: null,
-    };
+    return { error: "Kjo paketë nuk mbështet regjistrim vetë-shërbimi ende. Na kontakto direkt." };
   }
 
   const passwordHash = await bcrypt.hash(data.adminPassword, 10);
+  const stripe = requireStripe();
+  const origin = (await headers()).get("origin") ?? "";
 
-  return {
-    error: null,
-    checkout: {
-      priceId,
-      customData: {
-        firmName: data.firmName,
-        adminName: data.adminName,
-        adminEmail: data.adminEmail,
-        passwordHash,
-        plan,
-      },
-    },
+  const metadata = {
+    firmName: data.firmName,
+    adminName: data.adminName,
+    adminEmail: data.adminEmail,
+    passwordHash,
+    plan,
   };
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    line_items: [{ price: priceId, quantity: 1 }],
+    customer_email: data.adminEmail,
+    automatic_tax: { enabled: true },
+    metadata,
+    subscription_data: { metadata },
+    success_url: `${origin}/welcome?email=${encodeURIComponent(data.adminEmail)}`,
+    cancel_url: `${origin}/pricing`,
+  });
+
+  if (!session.url) {
+    return { error: "S'u arrit të krijohej sesioni i pagesës. Provo përsëri." };
+  }
+
+  redirect(session.url);
 }
 
 export type ChangePlanState = { error: string | null };
@@ -145,23 +145,29 @@ export async function changeSubscriptionPlan(
   }
 
   const firm = await prisma.firm.findUnique({ where: { id: admin.firmId } });
-  if (!firm?.paddleSubscriptionId) {
+  if (!firm?.stripeSubscriptionId) {
     return {
       error: "Studio jote nuk ka një abonim aktiv me kartë krediti. Kontakto pronarin e platformës.",
     };
   }
 
-  const priceId = getPaddlePriceId(plan, interval);
+  const priceId = getStripePriceId(plan, interval);
   if (!priceId) {
     return { error: "Kjo paketë nuk është e disponueshme ende." };
   }
 
-  const paddle = requirePaddle();
-  await paddle.subscriptions.update(firm.paddleSubscriptionId, {
-    items: [{ priceId, quantity: 1 }],
-    prorationBillingMode: "prorated_immediately",
+  const stripe = requireStripe();
+  const subscription = await stripe.subscriptions.retrieve(firm.stripeSubscriptionId);
+  const itemId = subscription.items.data[0]?.id;
+  if (!itemId) {
+    return { error: "S'u gjet artikulli i abonimit. Kontakto pronarin e platformës." };
+  }
+
+  await stripe.subscriptions.update(firm.stripeSubscriptionId, {
+    items: [{ id: itemId, price: priceId }],
+    proration_behavior: "always_invoice",
   });
 
-  // Firm.plan përditësohet nga webhook-u SubscriptionUpdated, jo këtu — shmang garën mes dy shkrimeve.
+  // Firm.plan përditësohet nga webhook-u customer.subscription.updated, jo këtu — shmang garën mes dy shkrimeve.
   return { error: null };
 }

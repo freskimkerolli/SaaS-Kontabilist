@@ -17,7 +17,7 @@ import { toggleFirmActive } from "@/lib/actions/owner";
 import { FirmPlanForm } from "./firm-plan-form";
 
 const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {
-  active: "Aktiv (Paddle)",
+  active: "Aktiv (Stripe)",
   trialing: "Në provë",
   past_due: "Pagesë e vonuar",
   canceled: "Anuluar",

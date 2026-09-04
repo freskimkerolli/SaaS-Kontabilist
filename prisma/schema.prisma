@@ -61,8 +61,8 @@ model Firm {
   clientLimit          Int      @default(25)
   staffLimit           Int      @default(2)
   active               Boolean  @default(true)
-  paddleCustomerId     String?  @unique
-  paddleSubscriptionId String?  @unique
+  stripeCustomerId     String?  @unique
+  stripeSubscriptionId String?  @unique
   subscriptionStatus   String?
   createdAt            DateTime @default(now())
 
