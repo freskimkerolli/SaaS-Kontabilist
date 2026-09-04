@@ -37,7 +37,7 @@ export function PlanCards() {
                 Deri në {PLAN_LIMITS[plan]} klientë
               </p>
               <Button
-                render={<Link href={`/signup?plan=${plan}`} />}
+                render={<Link href="/pricing" />}
                 nativeButton={false}
                 variant={recommended ? undefined : "outline"}
                 className={cn(
