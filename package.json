@@ -8,7 +8,8 @@
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint",
-    "stripe:setup": "tsx scripts/stripe-setup.ts"
+    "stripe:setup": "tsx scripts/stripe-setup.ts",
+    "owner:create": "tsx scripts/create-owner.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
