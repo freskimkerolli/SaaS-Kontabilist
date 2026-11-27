@@ -6,7 +6,10 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireOwner } from "@/lib/session";
+import { stripe } from "@/lib/stripe";
+import { deleteStoredFile } from "@/lib/storage";
 import { PLAN_LIMITS, PLAN_OPTIONS, PLAN_STAFF_LIMIT } from "@/lib/plans";
+import { emailFirmActivated, emailFirmWelcome } from "@/lib/notify";
 
 export type ActionState = { error: string | null };
 
@@ -64,24 +67,63 @@ export async function createFirm(
     },
   });
 
-  revalidatePath("/owner");
+  await emailFirmWelcome({
+    email: parsed.data.adminEmail,
+    adminName: parsed.data.adminName,
+    firmName: firm.name,
+    plan,
+  });
+
+  revalidatePath("/owner", "layout");
   redirect(`/owner?created=${firm.id}`);
 }
 
 export async function toggleFirmActive(firmId: string, active: boolean) {
   await requireOwner();
 
-  const firm = await prisma.firm.findUnique({ where: { id: firmId }, select: { subscriptionStatus: true } });
-  const clearsPendingBankTransfer = active && firm?.subscriptionStatus === "pending_bank_transfer";
+  const firm = await prisma.firm.findUnique({
+    where: { id: firmId },
+    select: { subscriptionStatus: true, stripeSubscriptionId: true },
+  });
+  if (!firm) return;
+
+  // Aktivizimi manual nga pronari = pagesa u konfirmua jashtë Stripe-it (transfertë, provë e kthyer
+  // në klient, etj.). Statusi pritës/provues zëvendësohet që studioja të mos bllokohet nga skadimi.
+  const PENDING = ["pending_bank_transfer", "pending_checkout", "trialing", "trial_expired"];
+  const confirmsPayment = active && !firm.stripeSubscriptionId && PENDING.includes(firm.subscriptionStatus ?? "");
 
   await prisma.firm.update({
     where: { id: firmId },
     data: {
       active,
-      ...(clearsPendingBankTransfer ? { subscriptionStatus: "bank_transfer" } : {}),
+      ...(confirmsPayment
+        ? {
+            subscriptionStatus: firm.subscriptionStatus === "pending_bank_transfer" ? "bank_transfer" : null,
+            trialEndsAt: null,
+          }
+        : {}),
     },
   });
-  revalidatePath("/owner");
+
+  if (confirmsPayment) await emailFirmActivated(firmId);
+  revalidatePath("/owner", "layout");
+}
+
+/** Zgjat periudhën provuese të një studioje (p.sh. kur kërkon më shumë kohë për ta provuar). */
+export async function extendTrial(firmId: string, days = 14) {
+  await requireOwner();
+  const firm = await prisma.firm.findUnique({ where: { id: firmId }, select: { trialEndsAt: true } });
+  if (!firm) return;
+  const base = firm.trialEndsAt && firm.trialEndsAt > new Date() ? firm.trialEndsAt : new Date();
+  await prisma.firm.update({
+    where: { id: firmId },
+    data: {
+      active: true,
+      subscriptionStatus: "trialing",
+      trialEndsAt: new Date(base.getTime() + days * 86_400_000),
+    },
+  });
+  revalidatePath("/owner", "layout");
 }
 
 const updatePlanSchema = z.object({
@@ -98,5 +140,46 @@ export async function updateFirmPlan(firmId: string, formData: FormData) {
     where: { id: firmId },
     data: { plan, clientLimit: PLAN_LIMITS[plan], staffLimit: PLAN_STAFF_LIMIT[plan] },
   });
-  revalidatePath("/owner");
+  revalidatePath("/owner", "layout");
+}
+
+export type DeleteFirmState = { error: string | null };
+
+export async function deleteFirm(firmId: string, confirmName: string): Promise<DeleteFirmState> {
+  await requireOwner();
+
+  const firm = await prisma.firm.findUnique({
+    where: { id: firmId },
+    select: {
+      name: true,
+      stripeSubscriptionId: true,
+      clients: { select: { documents: { select: { fileUrl: true } } } },
+    },
+  });
+  if (!firm) return { error: "Studio nuk u gjet." };
+  if (confirmName.trim() !== firm.name) {
+    return { error: "Emri i shkruar nuk përputhet me emrin e studios." };
+  }
+
+  // Anulo abonimin në Stripe që studioja të mos faturohet më pas fshirjes.
+  if (firm.stripeSubscriptionId && stripe) {
+    try {
+      await stripe.subscriptions.cancel(firm.stripeSubscriptionId);
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      if (code !== "resource_missing") {
+        return { error: "S'u arrit të anulohej abonimi në Stripe. Provo përsëri." };
+      }
+    }
+  }
+
+  const fileKeys = firm.clients.flatMap((c) => c.documents.map((d) => d.fileUrl));
+
+  // Cascade fshin përdoruesit, klientët, dokumentet, pagesat, detyrat, mesazhet dhe log-et.
+  await prisma.firm.delete({ where: { id: firmId } });
+
+  await Promise.all(fileKeys.map((key) => deleteStoredFile(key)));
+
+  revalidatePath("/owner", "layout");
+  return { error: null };
 }

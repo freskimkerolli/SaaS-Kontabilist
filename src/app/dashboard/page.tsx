@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/session";
 import { reviewDocument } from "@/lib/actions/documents";
 import { resolveMissingRequest } from "@/lib/actions/missing-requests";
 import { DOCUMENT_TYPE_LABELS } from "@/lib/labels";
+import { daysUntil, getTaxDeadlines } from "@/lib/tax-deadlines";
 
 export default async function DashboardPage() {
   const admin = await requireAdmin();
@@ -100,8 +101,29 @@ export default async function DashboardPage() {
     },
   ];
 
+  const upcomingDeadlines = getTaxDeadlines(now, new Date(now.getTime() + 30 * 86_400_000)).slice(0, 3);
+
   return (
     <div className="space-y-8">
+      {upcomingDeadlines.length > 0 && (
+        <Card size="sm">
+          <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            <span className="font-medium">Afatet e ardhshme:</span>
+            {upcomingDeadlines.map((d) => {
+              const days = daysUntil(d.dueDate, now);
+              return (
+                <span key={d.key} className={days <= 3 ? "text-red-600" : "text-muted-foreground"}>
+                  {d.title} — {days === 0 ? "sot" : days === 1 ? "nesër" : `pas ${days} ditësh`}
+                </span>
+              );
+            })}
+            <Link href="/dashboard/deadlines" className="ml-auto text-primary hover:underline">
+              Të gjitha afatet
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-4">
         {health.map((stat) => (
           <Card key={stat.label}>

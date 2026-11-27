@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { assertClientInFirm, assertMissingRequestInFirm } from "@/lib/tenant";
 import { logAudit } from "@/lib/audit";
+import { emailMissingDocumentsRequested } from "@/lib/notify";
 
 export type ActionState = { error: string | null };
 
@@ -33,7 +34,7 @@ export async function createMissingRequest(
     return { error: parsed.error.issues[0]?.message ?? "Të dhëna të pavlefshme" };
   }
 
-  await assertClientInFirm(parsed.data.clientId, admin.firmId);
+  const client = await assertClientInFirm(parsed.data.clientId, admin.firmId);
 
   const titles = parsed.data.titles
     .split("\n")
@@ -59,8 +60,21 @@ export async function createMissingRequest(
     actor: admin,
     action: "MISSING_REQUEST_CREATED",
     entityType: "MissingDocumentRequest",
-    summary: `U kërkuan ${titles.length} dokument(e): ${titles.join(", ")}.`,
+    summary: `U kërkuan ${titles.length} dokument(e) nga ${client.name}: ${titles.join(", ")}.`,
   });
+
+  const firm = await prisma.firm.findUniqueOrThrow({
+    where: { id: admin.firmId },
+    select: { name: true, plan: true },
+  });
+  if (firm.plan !== "STARTER") {
+    await emailMissingDocumentsRequested({
+      clientId: client.id,
+      firmName: firm.name,
+      titles,
+      dueDate: parsed.data.dueDate ? new Date(parsed.data.dueDate) : null,
+    });
+  }
 
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/clients/${parsed.data.clientId}`);

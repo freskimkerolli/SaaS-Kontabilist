@@ -12,24 +12,19 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { prisma } from "@/lib/prisma";
-import { PLAN_LABELS, PLAN_PRICE_EUR } from "@/lib/plans";
 import { toggleFirmActive } from "@/lib/actions/owner";
 import { FirmPlanForm } from "./firm-plan-form";
+import { DeleteFirmDialog } from "./delete-firm-dialog";
+import { ResetPasswordButton } from "@/components/reset-password-button";
+import { resetFirmAdminPassword } from "@/lib/actions/account";
+import { PlatformStats } from "./platform-stats";
+import {
+  NEUTRAL_SUBSCRIPTION_STATUSES,
+  PENDING_SUBSCRIPTION_STATUSES,
+  SUBSCRIPTION_STATUS_LABELS,
+} from "./status-labels";
+import { isTrialExpired } from "@/lib/firm-status";
 
-const SUBSCRIPTION_STATUS_LABELS: Record<string, string> = {
-  active: "Aktiv (Stripe)",
-  trialing: "Në provë",
-  past_due: "Pagesë e vonuar",
-  canceled: "Anuluar",
-  unpaid: "Papaguar",
-  incomplete: "I papërfunduar",
-  incomplete_expired: "Skaduar",
-  pending_bank_transfer: "Pritet transfertë bankare",
-  bank_transfer: "Transfertë bankare",
-};
-
-const NEUTRAL_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "bank_transfer"]);
-const PENDING_SUBSCRIPTION_STATUSES = new Set(["pending_bank_transfer"]);
 
 export default async function OwnerPage() {
   const firms = await prisma.firm.findMany({
@@ -42,9 +37,16 @@ export default async function OwnerPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-semibold">Paneli i platformës</h1>
+        <p className="text-sm text-muted-foreground">Pamje e përgjithshme e të gjitha studiove.</p>
+      </div>
+
+      <PlatformStats />
+
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Studiot kontabël ({firms.length})</h1>
+          <h2 className="text-lg font-semibold">Studiot kontabël ({firms.length})</h2>
           <p className="text-sm text-muted-foreground">
             Krijo një studio të re kur dikush paguan për një paketë.
           </p>
@@ -64,17 +66,26 @@ export default async function OwnerPage() {
                 <TableHead>Kontabilisti (admin)</TableHead>
                 <TableHead>Klientë</TableHead>
                 <TableHead>Paketa</TableHead>
-                <TableHead>Çmimi</TableHead>
                 <TableHead>Faturimi</TableHead>
                 <TableHead>Statusi</TableHead>
+                <TableHead />
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {firms.map((firm) => (
                 <TableRow key={firm.id}>
-                  <TableCell className="font-medium">{firm.name}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="font-medium">
+                    <Link href={`/owner/firms/${firm.id}`} className="hover:underline">
+                      {firm.name}
+                    </Link>
+                    {firm.trialEndsAt && firm.subscriptionStatus === "trialing" && (
+                      <p className="text-xs font-normal text-muted-foreground">
+                        Prova deri më {firm.trialEndsAt.toLocaleDateString("sq-AL")}
+                      </p>
+                    )}
+                  </TableCell>
+                  <TableCell className="max-w-56 truncate text-muted-foreground" title={firm.users[0]?.email}>
                     {firm.users[0]?.email ?? "—"}
                   </TableCell>
                   <TableCell>
@@ -82,9 +93,6 @@ export default async function OwnerPage() {
                   </TableCell>
                   <TableCell>
                     <FirmPlanForm firmId={firm.id} plan={firm.plan} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {PLAN_PRICE_EUR[firm.plan]}
                   </TableCell>
                   <TableCell>
                     {firm.subscriptionStatus ? (
@@ -105,7 +113,7 @@ export default async function OwnerPage() {
                     )}
                   </TableCell>
                   <TableCell>
-                    {firm.active ? (
+                    {firm.active && !isTrialExpired(firm) ? (
                       <Badge variant="secondary">Aktive</Badge>
                     ) : (
                       <Badge variant="outline">Joaktive</Badge>
@@ -115,17 +123,32 @@ export default async function OwnerPage() {
                     <form
                       action={async () => {
                         "use server";
-                        await toggleFirmActive(firm.id, !firm.active);
+                        await toggleFirmActive(firm.id, !firm.active || isTrialExpired(firm));
                       }}
                     >
                       <Button type="submit" size="sm" variant="outline">
-                        {firm.active
+                        {firm.active && !isTrialExpired(firm)
                           ? "Çaktivizo"
                           : firm.subscriptionStatus === "pending_bank_transfer"
-                            ? "Konfirmo pagesën & aktivizo"
+                            ? "Konfirmo pagesën"
                             : "Aktivizo"}
                       </Button>
                     </form>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                    <ResetPasswordButton
+                      iconOnly
+                      subject={firm.users[0]?.email ?? firm.name}
+                      action={resetFirmAdminPassword.bind(null, firm.id)}
+                    />
+                    <DeleteFirmDialog
+                      firmId={firm.id}
+                      firmName={firm.name}
+                      clientCount={firm._count.clients}
+                      hasStripeSubscription={Boolean(firm.stripeSubscriptionId)}
+                    />
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

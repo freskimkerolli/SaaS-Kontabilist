@@ -29,7 +29,13 @@ export function AppHeader({
         </div>
         <div className="flex items-center gap-3">
           {actions}
-          <span className="text-sm text-muted-foreground">{userName}</span>
+          <Link
+            href="/account"
+            className="text-sm text-muted-foreground hover:text-foreground"
+            title="Llogaria ime: fjalëkalimi dhe verifikimi me dy hapa"
+          >
+            {userName}
+          </Link>
           <LogoutButton />
         </div>
       </div>

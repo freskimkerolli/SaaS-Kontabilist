@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { assertClientInFirm } from "@/lib/tenant";
 import { logAudit } from "@/lib/audit";
+import { emailClientWelcome } from "@/lib/notify";
 
 const createClientSchema = z.object({
   name: z.string().min(2, "Emri është i detyrueshëm"),
@@ -88,6 +89,12 @@ export async function createClient(
     entityType: "Client",
     entityId: client.id,
     summary: `Klienti "${client.name}" u krijua.`,
+  });
+
+  await emailClientWelcome({
+    email: parsed.data.loginEmail,
+    clientName: parsed.data.contactPerson || client.name,
+    firmName: firm.name,
   });
 
   revalidatePath("/dashboard");

@@ -97,10 +97,13 @@ export default async function Home() {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Button
               size="lg"
-              render={<Link href="#pakot" />}
+              render={<Link href="/trial" />}
               nativeButton={false}
               className="bg-gradient-to-r from-indigo-500 to-violet-600 px-6 text-white hover:opacity-90"
             >
+              Provo falas 14 ditë
+            </Button>
+            <Button size="lg" variant="outline" render={<Link href="#pakot" />} nativeButton={false} className="px-6">
               Shiko paketat
             </Button>
             <Button size="lg" variant="outline" render={<Link href="/login" />} nativeButton={false} className="px-6">

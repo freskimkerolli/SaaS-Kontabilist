@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { PLAN_LIMITS, PLAN_STAFF_LIMIT, getPlanFromStripePriceId } from "@/lib/plans";
+import { emailFirmWelcome } from "@/lib/notify";
 
 export async function POST(req: NextRequest) {
   if (!stripe) return new NextResponse("Stripe not configured", { status: 500 });
@@ -27,43 +28,48 @@ export async function POST(req: NextRequest) {
       const session = event.data.object as Stripe.Checkout.Session;
       if (session.mode !== "subscription" || !session.subscription) break;
 
-      const metadata = session.metadata;
-      if (!metadata?.adminEmail || !metadata.firmName || !metadata.passwordHash) break;
+      const firmId = session.metadata?.firmId ?? session.client_reference_id;
+      if (!firmId) break;
 
-      const existingUser = await prisma.user.findUnique({ where: { email: metadata.adminEmail } });
-      if (existingUser) break; // already provisioned (webhook retry) — idempotent
+      const firm = await prisma.firm.findUnique({ where: { id: firmId } });
+      if (!firm) break;
 
       const subscriptionId =
         typeof session.subscription === "string" ? session.subscription : session.subscription.id;
-      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+      if (firm.stripeSubscriptionId === subscriptionId) break; // webhook i përsëritur — idempotent
 
+      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
       const priceId = subscription.items.data[0]?.price?.id;
-      const plan =
-        (priceId ? getPlanFromStripePriceId(priceId)?.plan : null) ??
-        (metadata.plan as keyof typeof PLAN_LIMITS) ??
-        "STARTER";
+      const plan = (priceId ? getPlanFromStripePriceId(priceId)?.plan : null) ?? firm.plan;
 
-      await prisma.firm.create({
+      await prisma.firm.update({
+        where: { id: firm.id },
         data: {
-          name: metadata.firmName,
-          contactEmail: metadata.adminEmail,
           plan,
           clientLimit: PLAN_LIMITS[plan],
           staffLimit: PLAN_STAFF_LIMIT[plan],
-          active: true,
-          stripeCustomerId: customerId,
+          active: ["active", "trialing"].includes(subscription.status),
+          stripeCustomerId: customerId ?? null,
           stripeSubscriptionId: subscriptionId,
           subscriptionStatus: subscription.status,
-          users: {
-            create: {
-              name: metadata.adminName,
-              email: metadata.adminEmail,
-              passwordHash: metadata.passwordHash,
-              role: "ADMIN",
-            },
-          },
         },
+      });
+
+      const admin = await prisma.user.findFirst({ where: { firmId: firm.id, role: "ADMIN" } });
+      if (admin) {
+        await emailFirmWelcome({ email: admin.email, adminName: admin.name, firmName: firm.name, plan });
+      }
+      break;
+    }
+
+    case "checkout.session.expired": {
+      // Pagesa u braktis — fshi studion pritëse që email-i të mund të regjistrohet përsëri.
+      const session = event.data.object as Stripe.Checkout.Session;
+      const firmId = session.metadata?.firmId ?? session.client_reference_id;
+      if (!firmId) break;
+      await prisma.firm.deleteMany({
+        where: { id: firmId, subscriptionStatus: "pending_checkout", stripeSubscriptionId: null },
       });
       break;
     }

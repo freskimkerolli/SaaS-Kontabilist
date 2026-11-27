@@ -4,7 +4,12 @@ import { getCurrentUser } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./login-form";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ trial?: string }>;
+}) {
+  const { trial } = await searchParams;
   const user = await getCurrentUser();
   if (user) {
     if (user.role === "OWNER") redirect("/owner");
@@ -16,7 +21,11 @@ export default async function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">Kontabilisti</CardTitle>
-          <CardDescription>Kyçu në portalin tënd</CardDescription>
+          <CardDescription>
+            {trial
+              ? "Llogaria provuese u krijua! Kyçu me email-in dhe fjalëkalimin që zgjodhe."
+              : "Kyçu në portalin tënd"}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <LoginForm />

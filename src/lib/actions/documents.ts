@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { extractDocumentData, isAiExtractionEnabled, canExtract } from "@/lib/ai-extract";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin, requireUser } from "@/lib/session";
@@ -75,6 +77,11 @@ export async function uploadDocument(
       uploadedById: user.id,
     },
   });
+
+  // Fatura dhe shpenzimet lexohen me AI pasi përgjigjja i është kthyer përdoruesit.
+  if (parsed.data.type !== "DOCUMENT" && isAiExtractionEnabled() && canExtract(saved.mimeType)) {
+    after(() => extractDocumentData(document.id));
+  }
 
   if (parsed.data.missingRequestId) {
     const request = await prisma.missingDocumentRequest.findUnique({
@@ -155,5 +162,13 @@ export async function deleteDocument(documentId: string) {
 
   revalidatePath("/portal");
   revalidatePath("/dashboard");
+  revalidatePath(`/dashboard/clients/${document.clientId}`);
+}
+
+/** Kontabilisti e lexon (ose e rilexon) një dokument me AI. */
+export async function rerunDocumentExtraction(documentId: string) {
+  const admin = await requireAdmin();
+  const document = await assertDocumentInFirm(documentId, admin.firmId);
+  await extractDocumentData(documentId);
   revalidatePath(`/dashboard/clients/${document.clientId}`);
 }

@@ -6,6 +6,7 @@ declare module "next-auth" {
     firmId: string | null;
     clientId: string | null;
     staffRole: "OWNER" | "MEMBER" | null;
+    impersonatorId?: string | null;
   }
 
   interface Session {
@@ -15,6 +16,8 @@ declare module "next-auth" {
       firmId: string | null;
       clientId: string | null;
       staffRole: "OWNER" | "MEMBER" | null;
+      /** ID e pronarit të platformës kur ai ka hyrë "si" ky përdorues. */
+      impersonatorId: string | null;
     } & DefaultSession["user"];
   }
 }
@@ -26,5 +29,6 @@ declare module "next-auth/jwt" {
     firmId: string | null;
     clientId: string | null;
     staffRole: "OWNER" | "MEMBER" | null;
+    impersonatorId?: string | null;
   }
 }

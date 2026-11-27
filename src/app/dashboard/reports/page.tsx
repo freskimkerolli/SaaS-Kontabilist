@@ -101,6 +101,9 @@ export default async function ReportsPage() {
     else if (payment.dueDate < now) bucket.overdue += amount;
   }
 
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastMonth = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
+
   const eur = (n: number) => `€${n.toLocaleString("sq-AL", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   return (
@@ -112,7 +115,25 @@ export default async function ReportsPage() {
             Pagesat 6-mujore, gjendja e klientëve, dhe statistikat e dokumenteve.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <form
+            action="/api/reports/documents.csv"
+            method="get"
+            className="flex items-center gap-1"
+            title="Faturat dhe shpenzimet e muajit, me të dhënat e lexuara nga AI"
+          >
+            <input
+              type="month"
+              name="month"
+              defaultValue={lastMonth}
+              aria-label="Muaji i eksportit"
+              className="h-7 rounded-md border bg-background px-2 text-sm"
+            />
+            <Button type="submit" size="sm">
+              <Download className="size-4" />
+              Faturat (Excel)
+            </Button>
+          </form>
           <Button
             variant="outline"
             size="sm"

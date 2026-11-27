@@ -70,8 +70,28 @@ const FEATURE_ROWS: { label: string; cells: Record<Plan, Cell> }[] = [
     cells: { STARTER: text("Bazë"), PROFESSIONAL: text("Avancuara"), ENTERPRISE: text("Avancuara") },
   },
   {
-    label: "Email automatik",
-    cells: { STARTER: cross(), PROFESSIONAL: soon(), ENTERPRISE: soon() },
+    label: "Email automatik (kërkesa, kujtesa pagesash dhe afatesh)",
+    cells: { STARTER: cross(), PROFESSIONAL: check(), ENTERPRISE: check() },
+  },
+  {
+    label: "Leximi i faturave me AI",
+    cells: { STARTER: cross(), PROFESSIONAL: check(), ENTERPRISE: check() },
+  },
+  {
+    label: "Eksport faturash për Excel",
+    cells: { STARTER: cross(), PROFESSIONAL: check(), ENTERPRISE: check() },
+  },
+  {
+    label: "Kalendari i afateve tatimore",
+    cells: { STARTER: check(), PROFESSIONAL: check(), ENTERPRISE: check() },
+  },
+  {
+    label: "Aplikacion për telefon (foto e faturës)",
+    cells: { STARTER: check(), PROFESSIONAL: check(), ENTERPRISE: check() },
+  },
+  {
+    label: "Verifikim me dy hapa (2FA)",
+    cells: { STARTER: check(), PROFESSIONAL: check(), ENTERPRISE: check() },
   },
   {
     label: "SMS/Viber njoftime",
@@ -149,6 +169,14 @@ export default async function PricingPage() {
           <p className="text-muted-foreground">
             Zgjidh paketën sipas numrit të klientëve. Ndryshoje ose anuloje kur të duash.
           </p>
+          {!user && (
+            <p className="pt-2 text-sm">
+              Ende po vendos?{" "}
+              <Link href="/trial" className="font-medium text-primary underline underline-offset-2">
+                Provo falas 14 ditë, pa kartë
+              </Link>
+            </p>
+          )}
         </div>
 
         <LivePricingCards

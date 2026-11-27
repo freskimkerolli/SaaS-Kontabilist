@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
-
-function csvEscape(value: string) {
-  if (/[",\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
-}
+import { csvResponse } from "@/lib/csv";
 
 export async function GET() {
   const admin = await requireAdmin();
@@ -33,12 +29,5 @@ export async function GET() {
     p.paidAt ? p.paidAt.toISOString().slice(0, 10) : "",
   ]);
 
-  const csv = [header, ...rows].map((row) => row.map(csvEscape).join(",")).join("\n");
-
-  return new NextResponse(csv, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="pagesat.csv"`,
-    },
-  });
+  return csvResponse([header, ...rows], "pagesat.csv");
 }

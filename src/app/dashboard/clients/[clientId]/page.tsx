@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { ExternalLink, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,10 +10,13 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { DOCUMENT_TYPE_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/labels";
 import { effectivePaymentStatus } from "@/lib/payment-status";
-import { reviewDocument, deleteDocument } from "@/lib/actions/documents";
+import { reviewDocument, deleteDocument, rerunDocumentExtraction } from "@/lib/actions/documents";
+import { isAiExtractionEnabled, canExtract } from "@/lib/ai-extract";
 import { resolveMissingRequest, deleteMissingRequest } from "@/lib/actions/missing-requests";
 import { markPaymentPaid, deletePayment, duplicatePaymentNextMonth } from "@/lib/actions/payments";
 import { toggleClientActive } from "@/lib/actions/clients";
+import { resetClientPassword } from "@/lib/actions/account";
+import { ResetPasswordButton } from "@/components/reset-password-button";
 import { MissingRequestForm } from "./missing-request-form";
 import { PaymentForm } from "./payment-form";
 import { EditClientForm } from "./edit-client-form";
@@ -43,6 +46,8 @@ export default async function ClientDetailPage({
   if (!client) notFound();
 
   const hasAdvancedInvoicing = firm.plan !== "STARTER";
+  const aiEnabled = isAiExtractionEnabled() && firm.plan !== "STARTER";
+  const formatEur = (value: unknown) => (value == null ? "—" : `${Number(value).toFixed(2)} €`);
 
   const newDocsCount = client.documents.filter((d) => d.status === "NEW").length;
   const openRequests = client.missingRequests.filter((r) => !r.resolvedAt);
@@ -62,6 +67,7 @@ export default async function ClientDetailPage({
           ) : (
             <Badge variant="outline">Joaktiv</Badge>
           )}
+          <ResetPasswordButton subject={client.name} action={resetClientPassword.bind(null, clientId)} />
           <form
             action={async () => {
               "use server";
@@ -96,7 +102,8 @@ export default async function ClientDetailPage({
           )}
           {client.documents.map((doc) => (
             <Card key={doc.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+              <CardContent className="space-y-3 pt-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <Badge variant="secondary">{DOCUMENT_TYPE_LABELS[doc.type]}</Badge>
                   <div>
@@ -142,6 +149,38 @@ export default async function ClientDetailPage({
                     </Button>
                   </form>
                 </div>
+              </div>
+              {doc.aiStatus === "done" && (doc.aiVendor || doc.aiTotalAmount) && (
+                <div className="grid gap-x-6 gap-y-1 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-3">
+                  <p className="sm:col-span-3 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                    <Sparkles className="size-3.5" /> Lexuar me AI — verifiko para regjistrimit
+                  </p>
+                  <p><span className="text-muted-foreground">Furnitori:</span> {doc.aiVendor ?? "—"}</p>
+                  <p><span className="text-muted-foreground">NUI:</span> {doc.aiVendorNumber ?? "—"}</p>
+                  <p><span className="text-muted-foreground">Nr. faturës:</span> {doc.aiInvoiceNumber ?? "—"}</p>
+                  <p><span className="text-muted-foreground">Data:</span> {doc.aiDate?.toLocaleDateString("sq-AL") ?? "—"}</p>
+                  <p><span className="text-muted-foreground">Pa TVSH:</span> {formatEur(doc.aiNetAmount)}</p>
+                  <p><span className="text-muted-foreground">TVSH:</span> {formatEur(doc.aiVatAmount)}</p>
+                  <p className="font-medium"><span className="font-normal text-muted-foreground">Totali:</span> {formatEur(doc.aiTotalAmount)}</p>
+                  <p className="sm:col-span-2"><span className="text-muted-foreground">Kategoria:</span> {doc.aiCategory ?? "—"}</p>
+                </div>
+              )}
+              {doc.aiStatus === "done" && !doc.aiVendor && !doc.aiTotalAmount && doc.aiSummary && (
+                <p className="text-sm text-muted-foreground">AI: {doc.aiSummary}</p>
+              )}
+              {aiEnabled && canExtract(doc.mimeType) && doc.aiStatus !== "done" && (
+                <form
+                  action={async () => {
+                    "use server";
+                    await rerunDocumentExtraction(doc.id);
+                  }}
+                >
+                  <Button type="submit" size="sm" variant="ghost" className="text-muted-foreground">
+                    <Sparkles className="size-4" />
+                    {doc.aiStatus === "failed" ? "Leximi dështoi — provo përsëri" : "Lexo me AI"}
+                  </Button>
+                </form>
+              )}
               </CardContent>
             </Card>
           ))}

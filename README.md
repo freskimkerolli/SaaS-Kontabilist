@@ -22,9 +22,10 @@ shqyrtim / 🟢 në rregull) dhe njoftime kur një klient ngarkon diçka.
 ## Si funksionon rrjedha e biznesit
 
 1. Një kontabilist i ri regjistrohet vetë te `/pricing`, me dy mënyra pagese:
-   - **Kartë krediti** — Stripe Checkout (redirect server-side, me Stripe Tax për TVSH); llogaria
-     (Firm + admin User) krijohet automatikisht nga webhook-u `/api/stripe/webhook` kur
-     `checkout.session.completed` konfirmohet.
+   - **Kartë krediti** — Stripe Checkout (redirect server-side). Studioja + admin-i krijohen
+     joaktive (`subscriptionStatus: "pending_checkout"`); te Stripe dërgohet vetëm `firmId`, kurrë
+     fjalëkalimi. Webhook-u `/api/stripe/webhook` e aktivizon kur `checkout.session.completed`
+     konfirmohet, dhe e fshin kur `checkout.session.expired` (pagesë e braktisur).
    - **Transfertë bankare** — llogaria krijohet menjëherë por `active: false`
      (`subscriptionStatus: "pending_bank_transfer"`); kontabilisti sheh detajet e transfertës te
      `/signup/bank-transfer`, por s'mund të kyçet deri sa **ti (Owner)** ta konfirmosh.
@@ -66,8 +67,8 @@ dhe s'ka `firmId`, kështu që s'ka rrezik përzierjeje mes rolit tënd dhe atij
      `STRIPE_WEBHOOK_SECRET` vjen nga një endpoint webhook te Stripe Dashboard → Developers →
      Webhooks që tregon te `/api/stripe/webhook` (kërkon URL publike — p.sh. `stripe listen`
      lokalisht, ose lidhet kur të kesh domain në prodhim), i regjistruar për eventet
-     `checkout.session.completed`, `customer.subscription.updated`,
-     `customer.subscription.deleted`.
+     `checkout.session.completed`, `checkout.session.expired`,
+     `customer.subscription.updated`, `customer.subscription.deleted`.
    - Për regjistrim me **transfertë bankare**: plotëso `BANK_TRANSFER_BANK_NAME`,
      `BANK_TRANSFER_HOLDER`, `BANK_TRANSFER_IBAN` (dhe opsionalisht `BANK_TRANSFER_SWIFT`).
 2. Krijo databazën dhe ekzekuto migrimet:
@@ -122,13 +123,38 @@ dhe s'ka `firmId`, kështu që s'ka rrezik përzierjeje mes rolit tënd dhe atij
   MissingDocumentRequest, Payment, Notification).
 - `prisma/seed.ts` — të dhëna demo: 1 owner + 2 studio.
 
-## Çfarë s'është ndërtuar ende (roadmap)
+## Veçoritë e platformës
 
-- **Email/SMS** kur kontabilisti klikon "Kërko dokumentet" — sot klienti e sheh kërkesën vetëm
-  kur hyn në portal; dërgimi aktiv (email/SMS) kërkon një provider (p.sh. Resend/Twilio) dhe
-  çelësa API.
-- Chat mes klientit dhe kontabilistit, menaxhim stafi, kujtesa TVSH/paga, raporte — module të
-  mëdha shtesë, jo pjesë e këtij MVP-je.
+**Për pronarin e platformës (`/owner`)**
+- Statistika: të ardhura mujore të vlerësuara, studio që paguajnë / në provë / joaktive, studio të
+  reja sipas muajit (12 muaj), aktiviteti i javës, studiot afër limitit të klientëve.
+- Faqe detajesh për çdo studio (`/owner/firms/[id]`): përdoruesit, kyçja e fundit, 2FA, hapësira e
+  përdorur, aktiviteti i fundit; aktivizo/çaktivizo, zgjat provën, rivendos fjalëkalimin, fshi.
+- **Hyr si kontabilist** (impersonation) me token njëpërdorimësh 60-sekondësh; regjistrohet në audit
+  log-un e studios dhe shiriti i verdhë lejon kthimin pa fjalëkalim.
+
+**Për kontabilistët dhe klientët**
+- Provë falas 14-ditore pa kartë (`/trial`); bllokohet automatikisht kur skadon.
+- Kalendari i afateve tatimore të ATK-së (`/dashboard/deadlines`, `src/lib/tax-deadlines.ts`).
+- Leximi i faturave me AI (Claude): furnitori, NUI, numri, data, shumat me/pa TVSH, kategoria
+  (`src/lib/ai-extract.ts`). Professional/Enterprise.
+- Eksport mujor i faturave për Excel (`/api/reports/documents.csv?month=YYYY-MM`).
+- PWA: instalohet në telefon; klientët fotografojnë faturën direkt nga portali.
+
+**Siguria**
+- Verifikim me dy hapa (TOTP) për çdo rol, te "Llogaria ime" (`/account`).
+- "Ke harruar fjalëkalimin?" me link email-i njëpërdorimësh 1-orësh.
+- Kufizim i provave të kyçjes: 5 të pasakta në 15 minuta bllokojnë email-in.
+- Çaktivizimi i studios/përdoruesit/klientit vepron menjëherë (kontrollohet në çdo kërkesë).
+
+**Email automatik** (`src/lib/email.ts`, `src/lib/notify.ts`, përmes Resend)
+- Mirëseardhje, rivendosje fjalëkalimi, kërkesa për dokumente, udhëzime transferte, aktivizim.
+- Punët ditore `/api/cron/daily` (Vercel Cron, `vercel.json`): kujtesa për pagesa të vonuara (çdo 7
+  ditë), afate tatimore (7 dhe 1 ditë para), skadimi i provës, pastrimi i token-ave.
+
+### Roadmap
+- SMS/Viber, personalizim (logo/ngjyra të studios), API publike.
+- Portali i faturimit të Stripe për kontabilistin (pas konfigurimit të Stripe).
 
 ## Prodhimi (Vercel)
 
@@ -139,5 +165,6 @@ Projekti është i deployuar në Vercel me:
 - **Skedarët**: Vercel Blob (store privat) — `BLOB_READ_WRITE_TOKEN` provizionohet automatikisht;
   shih `src/lib/storage.ts`.
 
-Env vars të tjera (`AUTH_SECRET`, `PADDLE_*`, `BANK_TRANSFER_*`) konfigurohen te
+Env vars të tjera (`AUTH_SECRET`, `APP_URL`, `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`,
+`ANTHROPIC_API_KEY`, `STRIPE_*`, `BANK_TRANSFER_*`) konfigurohen te
 Vercel Dashboard → Settings → Environment Variables (ose `vercel env add`).
