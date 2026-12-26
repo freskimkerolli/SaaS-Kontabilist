@@ -1,4 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Link from "next/link";
+import { AuthShell } from "@/components/auth-shell";
 import { ResetPasswordForm } from "./reset-password-form";
 
 export default async function ResetPasswordPage({
@@ -9,19 +10,20 @@ export default async function ResetPasswordPage({
   const { token } = await searchParams;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-xl">Vendos fjalëkalim të ri</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {token ? (
-            <ResetPasswordForm token={token} />
-          ) : (
-            <p className="text-sm text-muted-foreground">Linku është i pavlefshëm.</p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <AuthShell
+      title="Vendos fjalëkalim të ri"
+      description={token ? "Zgjidh një fjalëkalim që nuk e përdor diku tjetër." : undefined}
+    >
+      {token ? (
+        <ResetPasswordForm token={token} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Linku është i pavlefshëm.{" "}
+          <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+            Kërko një link të ri
+          </Link>
+        </p>
+      )}
+    </AuthShell>
   );
 }

@@ -1,5 +1,11 @@
-import { AppHeader } from "@/components/app-header";
+import { AppShell } from "@/components/app-shell";
+import type { NavItem } from "@/components/sidebar-nav";
 import { requireOwner } from "@/lib/session";
+
+const NAV: NavItem[] = [
+  { href: "/owner", label: "Paneli i platformës", icon: "dashboard", exact: true },
+  { href: "/owner/new", label: "Studio e re", icon: "firms" },
+];
 
 export default async function OwnerLayout({
   children,
@@ -9,9 +15,15 @@ export default async function OwnerLayout({
   const owner = await requireOwner();
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <AppHeader title="Kontabilisti · Pronari" userName={owner.name ?? owner.email ?? ""} />
-      <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
-    </div>
+    <AppShell
+      workspace="Kontabilisti"
+      workspaceLabel="Pronari i platformës"
+      nav={NAV}
+      userName={owner.name ?? owner.email ?? ""}
+      userEmail={owner.email ?? ""}
+      wide
+    >
+      {children}
+    </AppShell>
   );
 }

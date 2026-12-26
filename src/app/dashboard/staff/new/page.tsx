@@ -11,9 +11,9 @@ export default async function NewStaffPage() {
   if (!isFirmOwner(admin)) {
     return (
       <div className="mx-auto max-w-md space-y-4">
-        <h1 className="text-xl font-semibold">Anëtar i ri stafi</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Anëtar i ri stafi</h1>
         <Card>
-          <CardContent className="space-y-3 pt-6 text-sm text-muted-foreground">
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>Vetëm kontabilisti pronar i studios mund të shtojë anëtarë të rinj stafi.</p>
             <Button size="sm" render={<Link href="/dashboard/staff" />} nativeButton={false}>
               Kthehu te Stafi
@@ -29,7 +29,7 @@ export default async function NewStaffPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-6">
-      <h1 className="text-xl font-semibold">Anëtar i ri stafi</h1>
+      <h1 className="text-2xl font-bold sm:text-[28px]">Anëtar i ri stafi</h1>
       <Card>
         <CardHeader>
           <CardTitle>Kredencialet e kyçjes</CardTitle>

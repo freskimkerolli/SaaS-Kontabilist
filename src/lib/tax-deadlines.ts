@@ -73,7 +73,7 @@ export function getTaxDeadlines(from: Date, to: Date): TaxDeadline[] {
     });
 
     if (m % 3 === 2) {
-      const quarter = m / 3 + 1;
+      const quarter = Math.floor(m / 3) + 1;
       out.push({
         key: `QUARTERLY:${y}-Q${quarter}`,
         kind: "QUARTERLY",

@@ -25,7 +25,7 @@ export function ForgotPasswordForm() {
         <Input id="email" name="email" type="email" required autoComplete="email" />
       </div>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Duke dërguar..." : "Dërgo linkun"}
       </Button>
     </form>

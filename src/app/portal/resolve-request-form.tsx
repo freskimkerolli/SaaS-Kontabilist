@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FileInput } from "@/components/file-input";
 import { uploadDocument } from "@/lib/actions/documents";
 
 export function ResolveRequestForm({ requestId }: { requestId: string }) {
@@ -12,14 +13,13 @@ export function ResolveRequestForm({ requestId }: { requestId: string }) {
     <form action={formAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="type" value="DOCUMENT" />
       <input type="hidden" name="missingRequestId" value={requestId} />
-      <Input
-        name="file"
-        type="file"
+      <FileInput
         accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx"
         required
-        className="h-9 max-w-[220px]"
+        className="w-full flex-1 sm:w-auto sm:max-w-72"
       />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending}>
+        <Upload className="size-4" />
         {pending ? "Duke ngarkuar..." : "Ngarko"}
       </Button>
       {state.error && <p className="w-full text-sm text-destructive">{state.error}</p>}

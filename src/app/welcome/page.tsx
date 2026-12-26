@@ -1,3 +1,4 @@
+import { CenteredShell } from "@/components/auth-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SuccessStatus } from "@/app/signup/success/success-status";
 
@@ -9,7 +10,7 @@ export default async function WelcomePage({
   const { email } = await searchParams;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <CenteredShell>
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">Faleminderit!</CardTitle>
@@ -22,6 +23,6 @@ export default async function WelcomePage({
           )}
         </CardContent>
       </Card>
-    </div>
+    </CenteredShell>
   );
 }

@@ -14,9 +14,9 @@ function formatEur(cents: number) {
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
     <Card size="sm">
-      <CardContent className="space-y-1">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      <CardContent className="space-y-1 py-1">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="font-heading text-2xl font-bold tabular-nums">{value}</p>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>

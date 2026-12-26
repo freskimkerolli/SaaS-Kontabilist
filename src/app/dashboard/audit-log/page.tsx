@@ -20,9 +20,9 @@ export default async function AuditLogPage() {
   if (!isFirmOwner(admin)) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Audit log</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Audit log</h1>
         <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
+          <CardContent className="text-sm text-muted-foreground">
             Vetëm kontabilisti pronar i studios ka qasje te audit log-u.
           </CardContent>
         </Card>
@@ -34,9 +34,9 @@ export default async function AuditLogPage() {
   if (firm.plan === "STARTER") {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Audit log</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Audit log</h1>
         <Card>
-          <CardContent className="space-y-3 pt-6 text-sm text-muted-foreground">
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
               Audit log-u (regjistri i veprimeve të stafit) kërkon paketën Professional ose
               Enterprise.
@@ -59,13 +59,13 @@ export default async function AuditLogPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold">Audit log</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Audit log</h1>
         <p className="text-sm text-muted-foreground">
           200 veprimet e fundit të stafit në studio.
         </p>
       </div>
 
-      <Card>
+      <Card className="py-0">
         <CardContent className="p-0">
           <Table>
             <TableHeader>

@@ -22,9 +22,9 @@ export default async function StaffPage() {
   if (!owner) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Stafi</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Stafi</h1>
         <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
+          <CardContent className="text-sm text-muted-foreground">
             Vetëm kontabilisti pronar i studios ka qasje te menaxhimi i stafit.
           </CardContent>
         </Card>
@@ -47,7 +47,7 @@ export default async function StaffPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Stafi ({activeCount})</h1>
+          <h1 className="text-2xl font-bold sm:text-[28px]">Stafi ({activeCount})</h1>
           <p className="text-sm text-muted-foreground">
             {activeCount} / {firm.staffLimit} sipas paketës {firm.plan}
           </p>
@@ -62,7 +62,7 @@ export default async function StaffPage() {
         )}
       </div>
 
-      <Card>
+      <Card className="py-0">
         <CardContent className="p-0">
           <Table>
             <TableHeader>

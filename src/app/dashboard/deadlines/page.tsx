@@ -19,7 +19,7 @@ export default async function DeadlinesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Afatet tatimore</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Afatet tatimore</h1>
         <p className="text-sm text-muted-foreground">
           Afatet e ATK-së për 3 muajt e ardhshëm.{" "}
           {firm.plan === "STARTER"

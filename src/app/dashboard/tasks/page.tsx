@@ -29,7 +29,7 @@ export default async function TasksPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Afate & detyra ({pending.length})</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Afate & detyra ({pending.length})</h1>
         <p className="text-sm text-muted-foreground">
           Detyra të përgjithshme të studios ose të lidhura me një klient specifik.
         </p>

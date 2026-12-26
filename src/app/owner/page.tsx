@@ -38,7 +38,7 @@ export default async function OwnerPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold">Paneli i platformës</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Paneli i platformës</h1>
         <p className="text-sm text-muted-foreground">Pamje e përgjithshme e të gjitha studiove.</p>
       </div>
 
@@ -57,13 +57,12 @@ export default async function OwnerPage() {
         </Button>
       </div>
 
-      <Card>
+      <Card className="py-0">
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Studio</TableHead>
-                <TableHead>Kontabilisti (admin)</TableHead>
+                <TableHead>Studio / kontabilisti</TableHead>
                 <TableHead>Klientë</TableHead>
                 <TableHead>Paketa</TableHead>
                 <TableHead>Faturimi</TableHead>
@@ -75,18 +74,22 @@ export default async function OwnerPage() {
             <TableBody>
               {firms.map((firm) => (
                 <TableRow key={firm.id}>
-                  <TableCell className="font-medium">
-                    <Link href={`/owner/firms/${firm.id}`} className="hover:underline">
+                  <TableCell className="max-w-72">
+                    <Link
+                      href={`/owner/firms/${firm.id}`}
+                      className="block truncate font-medium hover:text-primary"
+                      title={firm.name}
+                    >
                       {firm.name}
                     </Link>
+                    <p className="truncate text-xs text-muted-foreground" title={firm.users[0]?.email}>
+                      {firm.users[0]?.email ?? "—"}
+                    </p>
                     {firm.trialEndsAt && firm.subscriptionStatus === "trialing" && (
-                      <p className="text-xs font-normal text-muted-foreground">
+                      <p className="text-xs font-medium text-primary">
                         Prova deri më {firm.trialEndsAt.toLocaleDateString("sq-AL")}
                       </p>
                     )}
-                  </TableCell>
-                  <TableCell className="max-w-56 truncate text-muted-foreground" title={firm.users[0]?.email}>
-                    {firm.users[0]?.email ?? "—"}
                   </TableCell>
                   <TableCell>
                     {firm._count.clients} / {firm.clientLimit}
@@ -114,9 +117,15 @@ export default async function OwnerPage() {
                   </TableCell>
                   <TableCell>
                     {firm.active && !isTrialExpired(firm) ? (
-                      <Badge variant="secondary">Aktive</Badge>
+                      <span className="inline-flex items-center gap-1.5 text-sm">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Aktive
+                      </span>
                     ) : (
-                      <Badge variant="outline">Joaktive</Badge>
+                      <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <span className="size-1.5 rounded-full bg-slate-300" />
+                        Joaktive
+                      </span>
                     )}
                   </TableCell>
                   <TableCell>

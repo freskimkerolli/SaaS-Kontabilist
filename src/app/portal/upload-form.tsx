@@ -49,7 +49,7 @@ export function UploadForm() {
       <div className="space-y-2">
         <Label htmlFor="type">Lloji i dokumentit</Label>
         <Select name="type" defaultValue="INVOICE">
-          <SelectTrigger id="type" className="w-full sm:w-64">
+          <SelectTrigger id="type" className="w-full">
             <SelectValue>
               {(value: keyof typeof DOCUMENT_TYPE_LABELS) => DOCUMENT_TYPE_LABELS[value]}
             </SelectValue>
@@ -86,18 +86,32 @@ export function UploadForm() {
           tabIndex={-1}
           onChange={(e) => applyCameraPhoto(e.target.files)}
         />
-        <div className="grid gap-2 sm:flex">
-          <Button type="button" variant="outline" onClick={() => cameraRef.current?.click()}>
-            <Camera className="size-4" />
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => cameraRef.current?.click()}
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-input bg-background px-3 py-4 text-sm font-medium transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+          >
+            <Camera className="size-5 text-primary" />
             Fotografo faturën
-          </Button>
-          <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
-            <FileUp className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-input bg-background px-3 py-4 text-sm font-medium transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary"
+          >
+            <FileUp className="size-5 text-primary" />
             Zgjidh skedar
-          </Button>
+          </button>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {fileName ? `Zgjedhur: ${fileName}` : "PDF, foto, Word ose Excel — deri në 20MB."}
+        <p
+          className={
+            fileName
+              ? "truncate rounded-lg bg-primary/8 px-3 py-2 text-sm font-medium text-primary"
+              : "text-xs text-muted-foreground"
+          }
+        >
+          {fileName ? `Zgjedhur: ${fileName}` : "PDF, foto, Word ose Excel, deri në 20MB."}
         </p>
       </div>
 
@@ -109,7 +123,7 @@ export function UploadForm() {
       {uploaded && !state.error && (
         <p className="text-sm text-emerald-600">Dokumenti u dërgua te kontabilisti.</p>
       )}
-      <Button type="submit" disabled={pending || !fileName} className="w-full sm:w-auto">
+      <Button type="submit" size="lg" disabled={pending || !fileName} className="w-full">
         {pending ? "Duke ngarkuar..." : "Dërgo"}
       </Button>
     </form>

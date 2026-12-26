@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileText } from "lucide-react";
+import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,9 +38,9 @@ export default async function ReportsPage() {
   if (firm.plan === "STARTER") {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold">Raporte të avancuara</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Raporte të avancuara</h1>
         <Card>
-          <CardContent className="space-y-3 pt-6 text-sm text-muted-foreground">
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
               Raportet e avancuara (pagesa 6-mujore, eksport CSV, statistika dokumentesh) kërkojnë
               paketën Professional ose Enterprise.
@@ -108,9 +109,9 @@ export default async function ReportsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Raporte të avancuara</h1>
+          <h1 className="text-2xl font-bold sm:text-[28px]">Raporte të avancuara</h1>
           <p className="text-sm text-muted-foreground">
             Pagesat 6-mujore, gjendja e klientëve, dhe statistikat e dokumenteve.
           </p>
@@ -127,16 +128,15 @@ export default async function ReportsPage() {
               name="month"
               defaultValue={lastMonth}
               aria-label="Muaji i eksportit"
-              className="h-7 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm shadow-xs"
             />
-            <Button type="submit" size="sm">
+            <Button type="submit">
               <Download className="size-4" />
               Faturat (Excel)
             </Button>
           </form>
           <Button
             variant="outline"
-            size="sm"
             render={<a href="/api/reports/payments.csv" />}
             nativeButton={false}
           >
@@ -145,7 +145,6 @@ export default async function ReportsPage() {
           </Button>
           <Button
             variant="outline"
-            size="sm"
             render={<a href="/api/reports/clients.csv" />}
             nativeButton={false}
           >
@@ -155,25 +154,10 @@ export default async function ReportsPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-2xl font-semibold text-red-600">{redClientIds.size}</p>
-            <p className="text-sm text-muted-foreground">🔴 mungojnë dokumente</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-2xl font-semibold text-amber-600">{yellowClientIds.size}</p>
-            <p className="text-sm text-muted-foreground">🟡 për shqyrtim</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-2xl font-semibold text-emerald-600">{greenCount}</p>
-            <p className="text-sm text-muted-foreground">🟢 në rregull</p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+        <StatCard label="Mungojnë dokumente" value={redClientIds.size} hint="klientë" icon={AlertTriangle} tone="red" />
+        <StatCard label="Për shqyrtim" value={yellowClientIds.size} hint="klientë" icon={FileText} tone="amber" />
+        <StatCard label="Në rregull" value={greenCount} hint="klientë" icon={CheckCircle2} tone="emerald" />
       </div>
 
       <Card>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { initials } from "@/components/app-shell";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -42,9 +43,9 @@ export default async function ClientsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Klientët ({clients.length})</h1>
+          <h1 className="text-2xl font-bold sm:text-[28px]">Klientët ({clients.length})</h1>
           <p className="text-sm text-muted-foreground">
             {clients.length} / {firm.clientLimit} sipas paketës {firm.plan}
           </p>
@@ -59,7 +60,7 @@ export default async function ClientsPage() {
         )}
       </div>
 
-      <Card>
+      <Card className="py-0">
         <CardContent className="p-0">
           <Table>
             <TableHeader>
@@ -78,9 +79,12 @@ export default async function ClientsPage() {
                   <TableCell>
                     <Link
                       href={`/dashboard/clients/${client.id}`}
-                      className="font-medium hover:underline"
+                      className="group flex items-center gap-3 font-medium"
                     >
-                      {client.name}
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                        {initials(client.name)}
+                      </span>
+                      <span className="group-hover:text-primary">{client.name}</span>
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">
@@ -88,14 +92,14 @@ export default async function ClientsPage() {
                   </TableCell>
                   <TableCell>
                     {client._count.documents > 0 ? (
-                      <Badge>{client._count.documents}</Badge>
+                      <Badge className="bg-sky-500/10 text-sky-700">{client._count.documents} të reja</Badge>
                     ) : (
                       <span className="text-muted-foreground">0</span>
                     )}
                   </TableCell>
                   <TableCell>
                     {client._count.missingRequests > 0 ? (
-                      <Badge variant="destructive">{client._count.missingRequests}</Badge>
+                      <Badge className="bg-amber-500/15 text-amber-700">{client._count.missingRequests}</Badge>
                     ) : (
                       <span className="text-muted-foreground">0</span>
                     )}
@@ -104,14 +108,20 @@ export default async function ClientsPage() {
                     {client.payments.length > 0 ? (
                       <Badge variant="destructive">Vonuar</Badge>
                     ) : (
-                      <span className="text-muted-foreground">Në rregull</span>
+                      <Badge className="bg-emerald-500/10 text-emerald-700">Në rregull</Badge>
                     )}
                   </TableCell>
                   <TableCell>
                     {client.active ? (
-                      <Badge variant="secondary">Aktiv</Badge>
+                      <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <span className="size-1.5 rounded-full bg-emerald-500" />
+                        Aktiv
+                      </span>
                     ) : (
-                      <Badge variant="outline">Joaktiv</Badge>
+                      <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <span className="size-1.5 rounded-full bg-slate-300" />
+                        Joaktiv
+                      </span>
                     )}
                   </TableCell>
                 </TableRow>

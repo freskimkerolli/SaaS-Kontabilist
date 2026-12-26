@@ -16,7 +16,7 @@ export default async function AccountPage() {
       : await prisma.user.findUnique({ where: { id: user.id }, select: { totpEnabled: true } });
 
   return (
-    <div className="min-h-screen bg-muted/40 px-4 py-10">
+    <div className="app-canvas min-h-screen px-4 py-10">
       <div className="mx-auto max-w-lg space-y-4">
         <Link
           href={HOME_PATH[user.role]}
@@ -26,7 +26,7 @@ export default async function AccountPage() {
           Kthehu
         </Link>
         <div>
-          <h1 className="text-xl font-semibold">Llogaria ime</h1>
+          <h1 className="text-2xl font-bold sm:text-[28px]">Llogaria ime</h1>
           <p className="text-sm text-muted-foreground">{user.email}</p>
         </div>
 

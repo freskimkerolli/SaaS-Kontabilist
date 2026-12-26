@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthShell } from "@/components/auth-shell";
 import { getCurrentUser } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { LoginForm } from "./login-form";
@@ -17,26 +17,23 @@ export default async function LoginPage({
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-xl">Kontabilisti</CardTitle>
-          <CardDescription>
-            {trial
-              ? "Llogaria provuese u krijua! Kyçu me email-in dhe fjalëkalimin që zgjodhe."
-              : "Kyçu në portalin tënd"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LoginForm />
-        </CardContent>
-        <div className="pb-6 text-center text-sm text-muted-foreground">
-          Je kontabilist i ri?{" "}
-          <Link href="/pricing" className="underline hover:text-foreground">
-            Shiko paketat
+    <AuthShell
+      title={trial ? "Llogaria provuese u krijua" : "Mirë se u ktheve"}
+      description={
+        trial
+          ? "Kyçu me email-in dhe fjalëkalimin që zgjodhe."
+          : "Kyçu për të vazhduar te studioja ose portali yt."
+      }
+      footer={
+        <>
+          Je kontabilist dhe s&apos;ke llogari?{" "}
+          <Link href="/trial" className="font-medium text-primary hover:underline">
+            Provo falas 14 ditë
           </Link>
-        </div>
-      </Card>
-    </div>
+        </>
+      }
+    >
+      <LoginForm />
+    </AuthShell>
   );
 }

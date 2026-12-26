@@ -25,7 +25,7 @@ export default async function InvoicePage({
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-8 print:p-0">
       <div className="flex items-center justify-between print:hidden">
-        <h1 className="text-xl font-semibold">Fatura</h1>
+        <h1 className="text-2xl font-bold sm:text-[28px]">Fatura</h1>
         <PrintButton />
       </div>
 

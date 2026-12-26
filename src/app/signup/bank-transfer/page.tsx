@@ -1,3 +1,4 @@
+import { CenteredShell } from "@/components/auth-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { getBankTransferDetails } from "@/lib/bank-transfer";
@@ -15,7 +16,7 @@ export default async function BankTransferSignupPage({
   const bank = getBankTransferDetails();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4 py-12">
+    <CenteredShell>
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-xl">Llogaria u krijua</CardTitle>
@@ -64,6 +65,6 @@ export default async function BankTransferSignupPage({
           )}
         </CardContent>
       </Card>
-    </div>
+    </CenteredShell>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { MessageCircle, SendHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { formatChatTime } from "@/lib/format";
 
 type ChatMessage = {
   id: string;
@@ -76,36 +78,41 @@ export function ChatThread({ clientId }: { clientId: string }) {
   }
 
   return (
-    <div className="flex h-[28rem] flex-col rounded-lg border">
-      <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-3">
+    <div className="flex h-[26rem] flex-col overflow-hidden rounded-xl border bg-muted/30">
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
         {loaded && messages.length === 0 && (
-          <p className="text-sm text-muted-foreground">Ende s&apos;ka mesazhe. Shkruaj i pari.</p>
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <span className="mb-3 flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <MessageCircle className="size-5" />
+            </span>
+            <p className="text-sm font-medium">Ende s&apos;ka mesazhe</p>
+            <p className="text-sm text-muted-foreground">Shkruaj i pari, përgjigja vjen këtu.</p>
+          </div>
         )}
         {messages.map((m) => (
           <div key={m.id} className={cn("flex", m.mine ? "justify-end" : "justify-start")}>
             <div
               className={cn(
-                "max-w-[75%] rounded-lg px-3 py-2 text-sm",
-                m.mine ? "bg-primary text-primary-foreground" : "bg-muted"
+                "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-xs",
+                m.mine
+                  ? "rounded-br-md bg-primary text-primary-foreground"
+                  : "rounded-bl-md bg-background ring-1 ring-border"
               )}
             >
               <p className="whitespace-pre-wrap break-words">{m.body}</p>
               <p
                 className={cn(
-                  "mt-1 text-[10px]",
+                  "mt-1 text-right text-[10px]",
                   m.mine ? "text-primary-foreground/70" : "text-muted-foreground"
                 )}
               >
-                {new Date(m.createdAt).toLocaleString("sq-AL", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
+                {formatChatTime(m.createdAt)}
               </p>
             </div>
           </div>
         ))}
       </div>
-      <form onSubmit={handleSend} className="flex items-end gap-2 border-t p-3">
+      <form onSubmit={handleSend} className="flex items-end gap-2 border-t bg-background p-3">
         <Textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -115,14 +122,16 @@ export function ChatThread({ clientId }: { clientId: string }) {
               handleSend(e);
             }
           }}
-          placeholder="Shkruaj një mesazh…"
-          className="min-h-10 flex-1 resize-none"
+          rows={1}
+          placeholder="Shkruaj një mesazh… (Enter për ta dërguar)"
+          className="max-h-32 min-h-10 flex-1 resize-none"
         />
-        <Button type="submit" disabled={isPending || !draft.trim()}>
-          Dërgo
+        <Button type="submit" size="lg" disabled={isPending} aria-label="Dërgo mesazhin">
+          <SendHorizontal className="size-4" />
+          <span className="hidden sm:inline">Dërgo</span>
         </Button>
       </form>
-      {error && <p className="px-3 pb-2 text-xs text-destructive">{error}</p>}
+      {error && <p className="bg-background px-3 pb-2 text-xs text-destructive">{error}</p>}
     </div>
   );
 }

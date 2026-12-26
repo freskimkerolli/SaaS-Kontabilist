@@ -33,7 +33,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <Input id="confirm" name="confirm" type="password" minLength={8} required autoComplete="new-password" />
       </div>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" size="lg" className="w-full" disabled={pending}>
         {pending ? "Duke ruajtur..." : "Ruaj fjalëkalimin"}
       </Button>
     </form>

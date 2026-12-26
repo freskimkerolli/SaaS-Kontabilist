@@ -56,7 +56,7 @@ export default async function ClientDetailPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">{client.name}</h1>
+          <h1 className="text-2xl font-bold sm:text-[28px]">{client.name}</h1>
           <p className="text-sm text-muted-foreground">
             {client.users[0]?.email ?? "Pa llogari kyçjeje"}
           </p>
@@ -102,7 +102,7 @@ export default async function ClientDetailPage({
           )}
           {client.documents.map((doc) => (
             <Card key={doc.id}>
-              <CardContent className="space-y-3 pt-6">
+              <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <Badge variant="secondary">{DOCUMENT_TYPE_LABELS[doc.type]}</Badge>
@@ -193,7 +193,7 @@ export default async function ClientDetailPage({
           )}
           {client.missingRequests.map((req) => (
             <Card key={req.id}>
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+              <CardContent className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-medium">{req.title}</p>
                   {req.description && (
@@ -252,7 +252,7 @@ export default async function ClientDetailPage({
             const status = effectivePaymentStatus(payment);
             return (
               <Card key={payment.id}>
-                <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
+                <CardContent className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">{payment.description}</p>
                     <p className="text-sm text-muted-foreground">

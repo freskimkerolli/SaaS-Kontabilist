@@ -4,7 +4,7 @@ import { NewClientForm } from "./client-form";
 export default function NewClientPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-xl font-semibold">Klient i ri</h1>
+      <h1 className="text-2xl font-bold sm:text-[28px]">Klient i ri</h1>
       <Card>
         <CardHeader>
           <CardTitle>Të dhënat e klientit</CardTitle>

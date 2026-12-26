@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { markAllNotificationsRead } from "@/lib/actions/notifications";
+import { formatDateTime } from "@/lib/format";
 
 export async function NotificationBell({ firmId }: { firmId: string }) {
   const [unreadCount, notifications] = await Promise.all([
@@ -30,7 +31,7 @@ export async function NotificationBell({ firmId }: { firmId: string }) {
       >
         <Bell className="size-4" />
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-medium text-destructive-foreground">
+          <span className="absolute right-0.5 top-0.5 flex size-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-semibold text-white ring-2 ring-background">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -62,7 +63,7 @@ export async function NotificationBell({ firmId }: { firmId: string }) {
               {n.message}
             </span>
             <span className="text-xs text-muted-foreground">
-              {n.createdAt.toLocaleString("sq-AL")}
+              {formatDateTime(n.createdAt)}
             </span>
           </DropdownMenuItem>
         ))}

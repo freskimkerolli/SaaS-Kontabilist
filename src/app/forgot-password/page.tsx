@@ -1,26 +1,21 @@
 import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowLeft } from "lucide-react";
+import { AuthShell } from "@/components/auth-shell";
 import { ForgotPasswordForm } from "./forgot-password-form";
 
 export default function ForgotPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-xl">Ke harruar fjalëkalimin?</CardTitle>
-          <CardDescription>
-            Shkruaj email-in e llogarisë dhe do të të dërgojmë një link për të vendosur fjalëkalim të ri.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ForgotPasswordForm />
-        </CardContent>
-        <div className="pb-6 text-center text-sm text-muted-foreground">
-          <Link href="/login" className="underline hover:text-foreground">
-            Kthehu te kyçja
-          </Link>
-        </div>
-      </Card>
-    </div>
+    <AuthShell
+      title="Ke harruar fjalëkalimin?"
+      description="Shkruaj email-in e llogarisë dhe do të të dërgojmë një link për të vendosur fjalëkalim të ri."
+      footer={
+        <Link href="/login" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+          <ArrowLeft className="size-3.5" />
+          Kthehu te kyçja
+        </Link>
+      }
+    >
+      <ForgotPasswordForm />
+    </AuthShell>
   );
 }
